@@ -994,3 +994,21 @@ test('every placed air conditioner gets its own outdoor unit spot', () => {
   assert.strictEqual(house.deviceWallSpot(plan, ['ac2']).deviceId, 'ac2');
   assert.deepStrictEqual(house.deviceWallSpots(plan, []), []);
 });
+
+test('a multi-split shares one outdoor unit, at the air conditioner on the lowest storey', () => {
+  const plan = stackedPlan();
+  plan.levels[1].items.push({ id: 'i1', kind: 'device', deviceId: 'ac', x: 790, y: 700 });
+  plan.levels[0].items.push({ id: 'i2', kind: 'device', deviceId: 'ac2', x: 10, y: 700 });
+  const all = house.deviceWallSpots(plan, ['ac', 'ac2']);
+  assert.strictEqual(all.length, 2);
+  const one = house.deviceWallSpots(plan, ['ac', 'ac2'], true);
+  assert.strictEqual(one.length, 1, 'one unit for all');
+  const low = all.find((s) => s.deviceId === 'ac2');
+  assert.strictEqual(one[0].floor, low.floor, 'on the lowest storey');
+  assert.deepStrictEqual(one[0].n, low.n);
+  assert.strictEqual(one[0].deviceId, null, 'its fan follows whichever runs');
+  assert.deepStrictEqual(house.deviceWallSpots(plan, [], true), []);
+  assert.strictEqual(house.settings({ house: { objects: { airco: { multi: true } } } }).objects.airco.multi, true);
+  assert.strictEqual(house.settings({ house: { objects: { airco: { multi: 'yes' } } } }).objects.airco.multi, false);
+  assert.strictEqual(house.settings({}).objects.airco.multi, false);
+});

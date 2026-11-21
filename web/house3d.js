@@ -383,7 +383,7 @@ class House3D {
     shows.water = !!present.water; shows.gas = !!present.gas;
     const outdoor = HC.outdoorLamps(plan, devices instanceof Map ? devices : null);
     const own = HC.garden(plan);
-    const aircoAts = HC.deviceWallSpots(plan, aircos);
+    const aircoAts = HC.deviceWallSpots(plan, aircos, set.objects.airco.multi);
     const key = JSON.stringify([plan.id, set, shape, shows, !!dark, this.lang, outdoor, levelRooms(plan), HC.outbuildings(plan), own, aircoAts]);
     if (key !== this.key) {
       const first = !this.key;
@@ -2291,7 +2291,7 @@ class House3D {
       this.addFlow('use', this.cableRoute(meter, at), 'airco');
     };
     if (spots) {
-      // one per air conditioner in the plan, on the storey it is on
+      // one per air conditioner in the plan, on the storey it is on (a multi-split: one for all, on the lowest storey)
       spots.forEach((s, i) => {
         const y = shape.floors[s.floor] ? shape.floors[s.floor].base + 1.6 : 1.6;
         const [nx, nz] = s.n;
