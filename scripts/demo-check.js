@@ -11,7 +11,7 @@ const { spawn } = require('child_process');
 
 const site = path.resolve(process.argv[2] || 'site');
 const lang = process.argv[3] === 'en' ? 'en' : 'nl';
-const BASE = '/homey-floorplan-dashboard/';
+const BASE = '/homey-homedeck/';
 const browser = [
   'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
   'C:/Program Files/Google/Chrome/Application/chrome.exe',

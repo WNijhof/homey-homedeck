@@ -215,7 +215,7 @@
   // Nothing is sent until the user sends that e-mail.
   var MAIL_LIMIT = 1800;
   var GITHUB_LIMIT = 7000;
-  var ISSUES = 'https://github.com/WNijhof/homey-floorplan-dashboard/issues/new';
+  var ISSUES = 'https://github.com/WNijhof/homey-homedeck/issues/new';
 
   function copyText(text) {
     if (navigator.clipboard && window.isSecureContext) {

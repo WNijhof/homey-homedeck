@@ -173,7 +173,7 @@
           } else if (kind === 'github') {
             var issue = T.ask + '\n\n\n```json\n' + box.value + '\n```\n';
             var text = encodeURIComponent(issue).length < 7000 ? issue : T.ask + '\n\n\n' + T.paste + '\n';
-            url = 'https://github.com/WNijhof/homey-floorplan-dashboard/issues/new?title=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(text);
+            url = 'https://github.com/WNijhof/homey-homedeck/issues/new?title=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(text);
           }
           if (url) { if (Homey.openURL) Homey.openURL(url); else window.open(url, '_blank'); }
         }).catch(function (err) { $('report-status').textContent = T.failed + ': ' + String(err.message || err); });

@@ -4,7 +4,7 @@ HomeDeck puts your whole home on one screen: your house in 3D, your energy, and 
 
 This is still a test version. Things can go wrong, and all feedback is more than welcome. See [Feedback](#feedback).
 
-You can look around without installing anything: [the demo](https://wnijhof.github.io/homey-floorplan-dashboard/).
+You can look around without installing anything: [the demo](https://wnijhof.github.io/homey-homedeck/).
 
 ## Getting started
 

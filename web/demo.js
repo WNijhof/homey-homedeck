@@ -6,7 +6,7 @@
 (function () {
   'use strict';
 
-  var REPO = 'https://github.com/WNijhof/homey-floorplan-dashboard';
+  var REPO = 'https://github.com/WNijhof/homey-homedeck';
   var lang = (navigator.language || 'en').slice(0, 2) === 'nl' ? 'nl' : 'en';
   var data = window.FP_DEMO_DATA[lang];
   var KEY = 'fp.demo.' + lang;

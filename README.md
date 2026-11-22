@@ -4,7 +4,7 @@ Je hele huis op één scherm. Het dashboard opent op je huis in 3D (of je eigen 
 
 Dit is nog een **testversie**: alle feedback is meer dan welkom, in het [forumtopic](https://community.homey.app/t/161490) ([English](https://community.homey.app/t/161491)). De [handleiding](docs/handleiding.md) ([manual in English](docs/manual.md)) legt alles uit.
 
-**Probeer de demo:** https://wnijhof.github.io/homey-floorplan-dashboard/ (een voorbeeldhuis, zonder Homey; de editor staat onder het potloodje).
+**Probeer de demo:** https://wnijhof.github.io/homey-homedeck/ (een voorbeeldhuis, zonder Homey; de editor staat onder het potloodje).
 
 ![Dashboard in 3D](docs/shots/nl-1-dashboard-3d.png)
 

@@ -14,9 +14,9 @@
   },
   "category": ["tools"],
   "brandColor": "#2E5BFF",
-  "source": "https://github.com/WNijhof/homey-floorplan-dashboard",
-  "support": "https://github.com/WNijhof/homey-floorplan-dashboard/issues",
-  "bugs": { "url": "https://github.com/WNijhof/homey-floorplan-dashboard/issues" },
+  "source": "https://github.com/WNijhof/homey-homedeck",
+  "support": "https://github.com/WNijhof/homey-homedeck/issues",
+  "bugs": { "url": "https://github.com/WNijhof/homey-homedeck/issues" },
   "homeyCommunityTopicId": 161491,
   "permissions": [
     "homey:manager:api",

@@ -211,7 +211,7 @@
       window.open = realOpen;
       opened.url = tab.location.href || '';
       // The report is in the issue, or (when it is too long for a link) the request to paste it.
-      report.diagnosisGithub = opened.url.startsWith('https://github.com/WNijhof/homey-floorplan-dashboard/issues/new?title=') && /"devices"|\(Plak|\(Paste/.test(decodeURIComponent(opened.url));
+      report.diagnosisGithub = opened.url.startsWith('https://github.com/WNijhof/homey-homedeck/issues/new?title=') && /"devices"|\(Plak|\(Paste/.test(decodeURIComponent(opened.url));
       document.getElementById('sheet').hidden = true;
     }
     // 2D zoom with the wheel, and back to the whole level with the button.

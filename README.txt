@@ -36,6 +36,6 @@ What you get:
 
 Already use Energy Dashboard? Then the Energy button opens that app, with its own settings and history. Both keep working side by side.
 
-This is still a test version: all feedback is more than welcome on the forum (https://community.homey.app/t/161491). The manual is at https://github.com/WNijhof/homey-floorplan-dashboard/blob/main/docs/manual.md
+This is still a test version: all feedback is more than welcome on the forum (https://community.homey.app/t/161491). The manual is at https://github.com/WNijhof/homey-homedeck/blob/main/docs/manual.md
 
 Furniture models: Kenney, KayKit (Kay Lousberg) and Quaternius, all CC0.

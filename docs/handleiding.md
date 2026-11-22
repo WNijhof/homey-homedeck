@@ -4,7 +4,7 @@ HomeDeck zet je hele huis op één scherm: je huis in 3D, je energie en elke ver
 
 Dit is nog een testversie. Er kan iets niet goed gaan, en alle feedback is meer dan welkom. Zie [Feedback](#feedback).
 
-Eerst kijken kan zonder installeren: [de demo](https://wnijhof.github.io/homey-floorplan-dashboard/).
+Eerst kijken kan zonder installeren: [de demo](https://wnijhof.github.io/homey-homedeck/).
 
 ## Beginnen
 

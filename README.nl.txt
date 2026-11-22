@@ -36,6 +36,6 @@ Wat je krijgt:
 
 Gebruik je Energie Dashboard al? Dan opent de knop Energie die app, met zijn eigen instellingen en geschiedenis. Beide blijven naast elkaar werken.
 
-Dit is nog een testversie: alle feedback is meer dan welkom op het forum (https://community.homey.app/t/161490). De handleiding staat op https://github.com/WNijhof/homey-floorplan-dashboard/blob/main/docs/handleiding.md
+Dit is nog een testversie: alle feedback is meer dan welkom op het forum (https://community.homey.app/t/161490). De handleiding staat op https://github.com/WNijhof/homey-homedeck/blob/main/docs/handleiding.md
 
 Meubelmodellen: Kenney, KayKit (Kay Lousberg) en Quaternius, alle CC0.
