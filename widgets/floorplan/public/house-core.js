@@ -64,6 +64,7 @@
     objects.solar.up = clamp(o.solar && o.solar.up, 0, 10, 0); // metres higher up the slope (on a flat roof: towards the back)
     objects.battery.place = pick(o.battery && o.battery.place, BATTERY_PLACES, 'carport');
     objects.battery.side = pick(o.battery && o.battery.side, ['auto', 'left', 'right'], 'auto'); // the wall it stands against
+    objects.battery.shift = clamp(o.battery && o.battery.shift, -15, 15, 0); // metres along that wall (+ is towards the back)
     objects.heatpump.side = pick(o.heatpump && o.heatpump.side, ['auto', 'left', 'right'], 'auto'); // the side of the front it stands at
     objects.heatpump.place = pick(o.heatpump && o.heatpump.place, ['ground', 'roof'], 'ground'); // roof: lying flat on a flat roof
     objects.heatpump.count = Math.round(clamp(o.heatpump && o.heatpump.count, 1, 4, 1)); // outdoor units side by side
@@ -107,6 +108,9 @@
       dormerSize: pick(h.dormerSize, ['normal', 'wide', 'full', 'ridge'], 'normal'),
       dormerWidth: clamp(h.dormerWidth, 0, 30, 0), // metres; 0: by its size
       dormerShift: clamp(h.dormerShift, -15, 15, null), // metres from the middle of the roof (+ is right); null: on the left quarter
+      // With a dormer on both slopes the front one may have a width and place of its own; 0 / null: as the back one, mirrored
+      dormerWidthFront: clamp(h.dormerWidthFront, 0, 30, 0),
+      dormerShiftFront: clamp(h.dormerShiftFront, -15, 15, null),
       ridgeRaise: clamp(h.ridgeRaise, 0.3, 3, 1), // how far a ridge raise lifts the ridge, in metres
       chimney: h.chimney !== false, // a gable roof gets a chimney unless it is switched off
       // Roof windows (like a Velux) in a sloping roof: how many in a row, on which slope, and metres from the middle

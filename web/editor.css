@@ -80,6 +80,7 @@ a.ed-btn { text-decoration: none; color: inherit; display: inline-flex; align-it
 .ed-two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .ed-three { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
 .ed-note { font-size: 12px; color: var(--ed-dim); margin: 4px 0 10px; }
+.ed-note.warn { color: #c98600; }
 .ed-check { display: flex; align-items: center; gap: 8px; margin: 6px 0; cursor: pointer; }
 .ed-list { display: flex; flex-direction: column; gap: 2px; }
 .ed-list-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px; border-radius: 8px; cursor: pointer; }

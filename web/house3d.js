@@ -501,6 +501,7 @@ class House3D {
     meterBox.rotation.y = Math.atan2(mnx, mnz);
     this.root.add(meterBox);
 
+    this.solarFit = null;
     if (shows.solar) this.buildSolar(t, set, shape, W, D, anchors, meter);
     if (shows.grid) this.buildGrid(t, W, D, meter, ms);
     if (shows.battery) this.buildBattery(t, set, W, D, cs, carport, meter);
@@ -837,7 +838,7 @@ class House3D {
     if (this.outdoor.door.length) this.lights.door = { door: true, pick: { kind: 'lamp', id: 'door' } };
   }
 
-  // Where the front door is: the door drawn in the front wall of the ground floor (the one nearest the middle),
+  // Where the front door is: the door drawn in the front wall of the ground floor (the one nearest the middle, not a garage door),
   // or a place chosen in the editor, or else the middle of the front.
   // A door chosen in the editor (doorId) may be in a side wall; n is the way the wall with the door faces.
   entrySpot(set, shape) {
@@ -849,7 +850,8 @@ class House3D {
     const at = HC.DOOR_AT[set.doorAt];
     const front = (spot) => Object.assign({ n: [0, 1] }, spot);
     if (at != null) return front(this.frontSpot(shape, (at - 0.5) * W, 0.8));
-    const drawn = doors.filter((o) => o.n[0] === 0 && o.n[1] === 1).sort((a, b) => Math.abs(a.x) - Math.abs(b.x))[0];
+    // (a door wide enough for a car is a garage door, never the front door)
+    const drawn = doors.filter((o) => o.n[0] === 0 && o.n[1] === 1 && o.w < 2).sort((a, b) => Math.abs(a.x) - Math.abs(b.x))[0];
     return front(drawn ? { x: drawn.x, z: drawn.z } : this.frontSpot(shape, 0, 0.8));
   }
 
@@ -860,6 +862,17 @@ class House3D {
 
   // The spot on the real outside wall of the ground floor that faces (nx, nz), closest to a place along that wall.
   // floor: the storey (index) whose walls count, the ground floor unless said
+  // The side wall of a storey (side -1: left, 1: right): its outermost stretch, the longest of those, as { x, lo, hi }
+  // along z. Beside a garage that is part of the house that is the garage's own wall.
+  sideRun(shape, side, floor) {
+    if (!shape.form) return { x: side * shape.width / 2, lo: -shape.depth / 2, hi: shape.depth / 2 };
+    const runs = ((shape.form.floors[floor || 0] || shape.form.floors[0]).runs || []).filter((r) => r.n[0] === side && r.n[1] === 0)
+      .map((r) => ({ x: r.a[0], lo: Math.min(r.a[1], r.b[1]), hi: Math.max(r.a[1], r.b[1]) }));
+    if (!runs.length) return null;
+    const out = Math.max(...runs.map((r) => side * r.x));
+    return runs.filter((r) => side * r.x > out - 0.3).sort((p, q) => (q.hi - q.lo) - (p.hi - p.lo))[0];
+  }
+
   wallSpot(shape, nx, nz, along, margin, floor) {
     if (!shape.form) return nx ? { x: nx * shape.width / 2, z: along } : { x: along, z: nz * shape.depth / 2 };
     const axis = nx ? 1 : 0; // the wall runs along z or along x
@@ -902,6 +915,7 @@ class House3D {
     const form = shape.form;
     const entry = this.entry;
     const onSlope = roofOnSlope(set, form);
+    this.roofStart = null; // where the roof starts when it goes on from the slope of the top storey (the neighbours copy it)
     shape.floors.forEach((f, i) => {
       const fg = new THREE.Group();
       fg.userData.pick = { kind: 'level', id: f.levelId };
@@ -1166,6 +1180,7 @@ class House3D {
     const topFloor = shape.floors[shape.floors.length - 1];
     if (onSlope) {
       // The roof starts on the knee wall of the top storey, with its pitch; the gable ends above that storey's walls
+      this.roofStart = { y: topFloor.base + onSlope.knee, pitch: onSlope.pitch };
       const roof = this.buildRoof(t, Object.assign({}, set, { pitch: onSlope.pitch }), shape, onSlope.w, onSlope.d, g, topFloor.base + onSlope.knee, true, { gableFrom: topFloor.height - onSlope.knee });
       this.roofGroup.position.x = onSlope.x;
       this.roofGroup.position.z = onSlope.z;
@@ -1371,15 +1386,19 @@ class House3D {
       // A dormer stands back from a free end of the roof, and reaches the party wall beside a neighbour (to join theirs)
       const mA = ovA ? 0.3 : 0; const mB = ovB ? 0.3 : 0;
       const dw0 = full ? Math.max(1.6, L - 2 * mA - 2 * mB) : Math.min(set.dormerSize === 'wide' ? 5 : 3, L * (set.dormerSize === 'wide' ? 0.6 : 0.35));
-      const dw = set.dormerWidth ? Math.min(L - mA - mB, Math.max(0.8, set.dormerWidth)) : dw0; // the width the owner gave
+      const dwBack = set.dormerWidth ? Math.min(L - mA - mB, Math.max(0.8, set.dormerWidth)) : dw0; // the width the owner gave
       const zf = -S / 2 + 0.6;
       const yf = 0.6 * tan + lift;
       const dh = full ? (rise - yf) * 0.85 : Math.min(1.5, (rise - yf) * 0.7);
       const zr = (yf + dh - rise - lift) / tan;
       for (const front of zr > zf + 0.3 ? (set.dormerAt === 'both' ? [false, true] : [set.dormerAt === 'front']) : []) {
         const mz = (z) => (front ? -z : z);
+        // With one on each slope the front one may have a width and place of its own
+        const own = front && set.dormerAt === 'both';
+        const dw = own && set.dormerWidthFront ? Math.min(L - mA - mB, Math.max(0.8, set.dormerWidthFront)) : dwBack;
+        const given = own && set.dormerShiftFront != null ? set.dormerShiftFront : set.dormerShift;
         // where the owner put it, from the middle (+ is right as seen from the front), kept on the roof
-        const shift = set.dormerShift != null ? (front && !turned ? set.dormerShift : turned ? set.dormerShift : -set.dormerShift) : null;
+        const shift = given != null ? (front && !turned ? given : turned ? given : -given) : null;
         const dx = Math.max(-L / 2 + mA + dw / 2, Math.min(L / 2 - mB - dw / 2, shift != null ? shift : full ? (mA - mB) / 2 : -L / 4));
         const dormer = LOOK.box(dw, yf + dh, zr - zf, M.trim, dx, 0, mz((zf + zr) / 2));
         add(dormer);
@@ -1581,7 +1600,9 @@ class House3D {
     const nRoof = set.neighbourRoof === 'same' ? set.roof : set.neighbourRoof;
     const wall = this.M.wall.clone();
     wall.map = this.M.tx.wall.clone(); wall.map.needsUpdate = true;
-    const top = shape.eaves + (shape.above || 0);
+    // Looking like the house: its roof starts where the house's does, also when that is low on the top storey's knee wall
+    const rs = set.neighbourMirror && nRoof === set.roof && set.roof !== 'flat' ? this.roofStart : null;
+    const top = rs ? rs.y : shape.eaves + (shape.above || 0);
     wall.map.repeat.set(nW / this.M.tx.wallSize[0], top / this.M.tx.wallSize[1]);
     if (set.neighbourMirror) wall.color.copy(this.M.wall.color); // the facade of the house itself
     else wall.color.set(this.theme.night ? '#6a6a6a' : '#b8b8b8');
@@ -1595,7 +1616,7 @@ class House3D {
       const sign = side === 'left' ? -1 : 1;
       const g = new THREE.Group();
       g.add(LOOK.box(nW, top, nD, wall, 0, 0, 0));
-      if (set.neighbourMirror) this.neighbourDetails(g, t, set, shape, nW, nD, nRoof, top);
+      if (set.neighbourMirror) this.neighbourDetails(g, t, rs ? Object.assign({}, set, { pitch: rs.pitch }) : set, shape, nW, nD, nRoof, top);
       else if (nRoof !== 'flat') {
         const turned = set.ridge === 'depth';
         const L = turned ? nD : nW; const S = turned ? nW : nD;
@@ -1637,6 +1658,7 @@ class House3D {
     shape.floors.forEach((f, i) => {
       const winH = i === 0 ? 1.55 : 1.4;
       const y = f.base + (i === 0 ? 0.75 : 0.9) + winH / 2;
+      if (y + winH / 2 > top - 0.1) return; // a storey under the roof has its windows in the roof (a dormer)
       for (let c = 0; c < cols; c++) {
         const x = -nW / 2 + (nW / cols) * (c + 0.5);
         if (!(i === 0 && Math.abs(x - doorX) < 1.0)) {
@@ -1799,6 +1821,8 @@ class House3D {
     }
     // Roof windows everywhere the panels could go: the panels win
     if (!placed.length && !wing && sides[0] !== 'top') { const over = this.panelsOn(sides[0], total, t, shape, 'all'); if (over) placed.push(over); }
+    // how many of the panels the owner gave fit (the editor says so when that is fewer)
+    this.solarFit = { wanted: total, placed: placed.reduce((sum, q) => sum + (q.panels.userData.count || 0), 0) };
     if (!placed.length) return;
     // The card and the cable go with the first face
     const { panels, middle, centre } = placed[0];
@@ -1893,6 +1917,7 @@ class House3D {
     panels.add(glow);
     this.glows.push(glow);
     panels.userData.pick = { kind: 'solar' };
+    panels.userData.count = n;
     return { panels, middle };
   }
 
@@ -2113,9 +2138,13 @@ class House3D {
     const side = forced || (underCarport || carport === 'none' ? cs : -cs);
     // In a row of houses the sides are party walls: on the back wall, at its corner
     // on a free piece of wall between two windows, also for its cable
-    const sideCols = Math.max(1, Math.round(D / 3.4));
+    // Against the side wall itself (its outermost stretch, so beside a garage that is part of the house, the garage's
+    // wall), at the back of it, moved along it by the owner (+ is towards the back)
+    const run = !terraced && !underCarport ? this.sideRun(this.shape, side, 0) : null;
+    const sideCols = Math.max(1, Math.round((run ? run.hi - run.lo : D) / 3.4));
     const wall = terraced ? this.wallSpot(this.shape, 0, -1, side * (W / 2 - 0.5), 0.5)
-      : this.wallSpot(this.shape, side, 0, underCarport ? D / 2 - 5.6 : sideCols > 1 ? -D / 2 + D / sideCols : -D / 2 + 0.6, 0.5);
+      : run ? { x: run.x, z: Math.max(run.lo + 0.5, Math.min(run.hi - 0.5, (sideCols > 1 ? run.lo + (run.hi - run.lo) / sideCols : run.lo + 0.6) - set.objects.battery.shift)) }
+        : this.wallSpot(this.shape, side, 0, underCarport ? D / 2 - 5.6 : sideCols > 1 ? -D / 2 + D / sideCols : -D / 2 + 0.6, 0.5);
     const x = terraced ? wall.x : wall.x + side * 0.22;
     const z = terraced ? wall.z - 0.22 : wall.z;
     const g = new THREE.Group();
@@ -2169,7 +2198,11 @@ class House3D {
     this.root.add(g);
     // The charger on the house wall beside the car, and its cable to the car's charging port (front, house side)
     // In a row of houses that is the corner of the front wall; by a garage door it is the wall beside the door, on the outer side
-    const beside = garage ? garage.x + (garage.x >= 0 ? 1 : -1) * (garage.w / 2 + 0.5) : cs * (W / 2 - 0.25);
+    // (on the outer side, unless another garage door is there: then on the other side)
+    const wide = garage ? this.shape.form.floors[0].openings.filter((o) => o !== garage && !o.passage && o.door && o.w >= 2 && o.n[0] === 0 && o.n[1] > 0.5) : [];
+    const besideAt = (dir) => garage.x + dir * (garage.w / 2 + 0.5);
+    const outer = garage && garage.x >= 0 ? 1 : -1;
+    const beside = garage ? (wide.some((o) => Math.abs(besideAt(outer) - o.x) < o.w / 2 + 0.2) ? besideAt(-outer) : besideAt(outer)) : cs * (W / 2 - 0.25);
     const wall = terraced ? this.frontSpot(this.shape, beside, 0.2) : this.wallSpot(this.shape, cs, 0, cz, 0.2);
     const wallX = terraced ? wall.x : wall.x + cs * 0.06;
     const wallZ = terraced ? wall.z + 0.06 : wall.z;
@@ -2197,7 +2230,9 @@ class House3D {
     const p = (px, py, pz) => new THREE.Vector3(px, py, pz);
     // along the ground in front of the house, its own way, and up the wall to the charger
     const start = meter.x + cs * 0.14; const front = D / 2 + 0.66; const side = cs * (W / 2 + 0.14);
-    if (terraced) this.addFlow('use', [p(start, meter.y, D / 2 + 0.06), p(start, 0.04, D / 2 + 0.06), p(start, 0.04, front), p(wallX, 0.04, front), p(wallX, 0.8, wallZ + 0.06)], 'car');
+    // by a garage door that stands back from the front: along the walls, round the corners, not over the drive
+    if (garage) this.addFlow('use', this.cableRoute(meter, p(wallX, 1.0, wallZ + 0.06)), 'car');
+    else if (terraced) this.addFlow('use', [p(start, meter.y, D / 2 + 0.06), p(start, 0.04, D / 2 + 0.06), p(start, 0.04, front), p(wallX, 0.04, front), p(wallX, 0.8, wallZ + 0.06)], 'car');
     else this.addFlow('use', [p(start, meter.y, D / 2 + 0.06), p(start, 0.04, D / 2 + 0.06), p(start, 0.04, front), p(side, 0.04, front), p(side, 0.04, wallZ), p(wallX + cs * 0.06, 0.8, wallZ)], 'car');
   }
 
@@ -2325,8 +2360,11 @@ class House3D {
     const y = top.base + 0.25;
     const side = place === 'frontleft' || place === 'left' ? -1 : 1;
     if ((place === 'left' || place === 'right') && !against(side)) {
+      // in a row around the middle of that wall (which need not lie around the middle of the house)
+      const run = this.sideRun(shape, side, fi);
+      const mid = run ? (run.lo + run.hi) / 2 : 0;
       for (let i = 0; i < n; i++) {
-        const wall = this.wallSpot(shape, side, 0, row(i), 0.8, fi);
+        const wall = this.wallSpot(shape, side, 0, mid + row(i), 0.8, fi);
         if (wall) unit({ x: wall.x + side * 0.2, y, z: wall.z, turn: side * Math.PI / 2, card: [side * 0.2, 0] }, i);
       }
       if (this.aircoFans.length) return;
@@ -2355,8 +2393,63 @@ class House3D {
     return { ring, mesh: blades, on: false };
   }
 
+  // The outer walls of the ground floor as one closed ring of corners 5 cm out from the walls, going round the house the
+  // way the runs go, with the distance along the ring at each corner (total: once round). From the real form of the plan;
+  // null for a simple block, whose walls are its box.
+  outline() {
+    const f = this.shape && this.shape.form && this.shape.form.floors[0];
+    if (!f || !f.runs || f.runs.length < 4) return null;
+    if (this.outlineOf && this.outlineOf.f === f) return this.outlineOf.ring;
+    const key = (q) => `${q[0].toFixed(3)},${q[1].toFixed(3)}`;
+    const from = new Map();
+    for (const r of f.runs) from.set(key(r.a), r);
+    const used = new Set();
+    let best = null;
+    for (const r0 of f.runs) {
+      if (used.has(r0)) continue;
+      const loop = [];
+      let r = r0;
+      while (r && !used.has(r)) { used.add(r); loop.push(r); r = from.get(key(r.b)); }
+      if (r !== r0 || loop.length < 4) continue;
+      // the outer ring is the one round the biggest area (a courtyard inside makes a ring of its own)
+      const area = Math.abs(loop.reduce((sum, q) => sum + q.a[0] * q.b[1] - q.b[0] * q.a[1], 0)) / 2;
+      if (!best || area > best.area) best = { area, loop };
+    }
+    let ring = null;
+    if (best) {
+      const L = best.loop; const n = L.length;
+      const pts = L.map((r, i) => {
+        const pr = L[(i - 1 + n) % n];
+        const same = pr.n[0] === r.n[0] && pr.n[1] === r.n[1];
+        return { x: r.a[0] + (r.n[0] + (same ? 0 : pr.n[0])) * 0.05, z: r.a[1] + (r.n[1] + (same ? 0 : pr.n[1])) * 0.05 };
+      });
+      let s0 = 0;
+      for (let i = 0; i < n; i++) { pts[i].s = s0; const q = pts[(i + 1) % n]; s0 += Math.hypot(q.x - pts[i].x, q.z - pts[i].z); }
+      ring = { pts, total: s0 };
+    }
+    this.outlineOf = { f, ring };
+    return ring;
+  }
+
+  // The spot on that ring nearest to p (seen from above), with its distance along the ring.
+  onRing(ring, p) {
+    let best = null;
+    const n = ring.pts.length;
+    for (let i = 0; i < n; i++) {
+      const a = ring.pts[i]; const b = ring.pts[(i + 1) % n];
+      const dx = b.x - a.x; const dz = b.z - a.z; const len2 = dx * dx + dz * dz || 1;
+      const k = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.z - a.z) * dz) / len2));
+      const x = a.x + dx * k; const z = a.z + dz * k;
+      const d = Math.hypot(p.x - x, p.z - z);
+      if (!best || d < best.d - 1e-6) best = { x, z, d, s: a.s + Math.sqrt(len2) * k };
+    }
+    return best;
+  }
+
   // The nearest spot on the outside of the walls, seen from above.
   onWall(p) {
+    const ring = this.outline();
+    if (ring) { const q = this.onRing(ring, p); return new THREE.Vector3(q.x, p.y, q.z); }
     const hx = this.shape.width / 2 + 0.05; const hz = this.shape.depth / 2 + 0.05;
     const x = THREE.MathUtils.clamp(p.x, -hx, hx); const z = THREE.MathUtils.clamp(p.z, -hz, hz);
     const toX = hx - Math.abs(x); const toZ = hz - Math.abs(z);
@@ -2369,6 +2462,20 @@ class House3D {
     const hx = this.shape.width / 2 + 0.05; const hz = this.shape.depth / 2 + 0.05;
     this.cableRows = (this.cableRows || 0) + 1;
     const y = Math.min(this.shape.floors[0].height, this.shape.eaves) - 0.5 + this.cableRows * 0.11;
+    // A house in the shape of its plan: round its real walls (in and out of the corners of a garage or an extension),
+    // never across the drive in front of a wall that stands further back
+    const ring = this.outline();
+    if (ring) {
+      const pa = this.onRing(ring, a); const pb = this.onRing(ring, b);
+      const whole = ring.total;
+      const ahead = (pb.s - pa.s + whole) % whole;
+      const ways = ahead <= whole / 2 ? ahead : ahead - whole;
+      const passed = ring.pts.map((c) => ({ x: c.x, z: c.z, d: ways >= 0 ? (c.s - pa.s + whole) % whole : (pa.s - c.s + whole) % whole }))
+        .filter((c) => c.d > 0.001 && c.d < Math.abs(ways) - 0.001).sort((p, q) => p.d - q.d);
+      const at = (p) => new THREE.Vector3(p.x, y, p.z);
+      const from = new THREE.Vector3(pa.x, a.y, pa.z); const to = new THREE.Vector3(pb.x, b.y, pb.z);
+      return [a, from, at(from), ...passed.map(at), at(to), to, b];
+    }
     const from = this.onWall(a); const to = this.onWall(b);
     // the distance along the outside of the walls, starting at the front left corner
     const along = (p) => {

@@ -703,6 +703,15 @@ test('dormer and ridge raise settings', () => {
   assert.strictEqual(s.dormerShift, 2);
   assert.strictEqual(house.settings({}).dormerShift, null);
   assert.strictEqual(house.settings({ house: { nightLight: 'bright' } }).nightLight, 'bright');
+  // with a dormer on both slopes the front one has a width and place of its own, else it is like the back one
+  const both = house.settings({ house: { dormer: true, dormerAt: 'both', dormerWidth: 5, dormerWidthFront: 2, dormerShiftFront: -40 } });
+  assert.strictEqual(both.dormerWidthFront, 2);
+  assert.strictEqual(both.dormerShiftFront, -15);
+  assert.strictEqual(house.settings({}).dormerWidthFront, 0);
+  assert.strictEqual(house.settings({}).dormerShiftFront, null);
+  // the home battery moves along its wall
+  assert.strictEqual(house.settings({ house: { objects: { battery: { shift: 2.5 } } } }).objects.battery.shift, 2.5);
+  assert.strictEqual(house.settings({}).objects.battery.shift, 0);
 });
 
 test('a solar reading that is stuck counts as nothing', () => {

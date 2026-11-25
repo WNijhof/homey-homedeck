@@ -1,4 +1,8 @@
 {
+  "0.2.29": {
+    "en": "Furniture under a sloping roof is cut off along the slope (built-in cupboards). With a dormer on both slopes the front one can have its own width and place. Several air conditioner units on a side wall now hang side by side. The home battery stands against the outer side wall (also beside a garage that is part of the house) and can be moved along it. A second garage door is drawn as a garage door and never as the front door. Cables follow the real walls of the house instead of crossing the drive. A mirrored neighbour follows a roof that starts low on the top storey. The editor says when fewer solar panels fit on the roof than you entered.",
+    "nl": "Meubels onder een schuin dak worden langs het dak afgesneden (inbouwkasten). Met een dakkapel aan beide kanten krijgt de voorste een eigen breedte en plek. Meerdere airco-units op een zijgevel hangen nu naast elkaar. De thuisaccu staat tegen de buitenste zijgevel (ook naast een garage die bij het huis hoort) en is langs die muur te verschuiven. Een tweede garagedeur wordt als garagedeur getekend en nooit als voordeur. Kabels volgen de echte muren van het huis in plaats van over de oprit te lopen. Een gespiegeld buurhuis volgt een dak dat laag op de bovenste verdieping begint. De editor meldt het als er minder zonnepanelen op het dak passen dan je opgaf."
+  },
   "0.2.28": {
     "en": "Multi-split air conditioning: all air conditioners in the plan can share one outdoor unit.",
     "nl": "Multi-split airco: alle airco's in de plattegrond kunnen één buitenunit delen."

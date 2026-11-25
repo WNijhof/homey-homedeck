@@ -118,6 +118,18 @@ function roundTable(item, color) {
   for (const m of [top, column, foot]) { m.castShadow = true; m.receiveShadow = true; g.add(m); }
   return g;
 }
+// The slopes of the roof over a level as clipping planes: what lies above a slope is cut away. The ceiling rises from
+// the knee wall at the edge of the box with the pitch (see core.ceilingAt); x and y of the plan are x and z here.
+function slopePlanes(sl, box) {
+  if (!sl || !box) return [];
+  const tan = Math.tan((sl.pitch * Math.PI) / 180); const k = sl.knee * CM;
+  const plane = (nx, nz, c) => new THREE.Plane(new THREE.Vector3(nx, -1, nz), c).normalize();
+  return sl.sides.map((side) => (side === 'left' ? plane(tan, 0, k - box.minX * CM * tan)
+    : side === 'right' ? plane(-tan, 0, k + box.maxX * CM * tan)
+      : side === 'top' ? plane(0, tan, k - box.minY * CM * tan)
+        : plane(0, -tan, k + box.maxY * CM * tan)));
+}
+
 function mat(color, opts) {
   return new THREE.MeshStandardMaterial({ color, roughness: 0.85, metalness: 0, ...(opts || {}) });
 }
@@ -424,6 +436,7 @@ class View3D {
     this.renderer.toneMappingExposure = 1.0;
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.VSMShadowMap;
+    this.renderer.localClippingEnabled = true; // furniture under a sloping roof is cut off by it
     this.renderer.domElement.className = 'fp3-canvas';
     container.appendChild(this.renderer.domElement);
 
@@ -726,6 +739,7 @@ class View3D {
     // Under a sloping roof the tops of the walls follow the ceiling; a wall then goes in parts, each with a straight top.
     const sloped = !!core.slopeOf(level);
     const roofBox = sloped ? core.slopeBox(level) : null;
+    this.slopeCut = sloped ? { level, box: roofBox, planes: slopePlanes(core.slopeOf(level), roofBox) } : null;
     // A window or door in a low knee wall fits under the roof: lower, or (no room left) not there at all
     // Only doors and windows that stand in a wall (one a little off moves onto the nearest wall)
     const fitted = core.fitOpenings(level);
@@ -1036,6 +1050,8 @@ class View3D {
       tag.position.set(item.x * CM, ((item.z || 0) + (item.h || 50)) * CM + 0.05, item.y * CM);
       this.root.add(tag);
     }
+    // Taller than the sloping ceiling over it: cut off along the roof, as a built-in cupboard under the slope is
+    const cut = this.cutUnderSlope(item);
     if (entry && entry.parts === 'table_round') {
       holder.add(roundTable(item, item.color || (entry.colors && entry.colors[0]) || '#edbc7c'));
     } else if (entry && entry.build === 'cabinet') {
@@ -1047,14 +1063,36 @@ class View3D {
         const fitted = fitModel(model, entry, item.w, item.d, item.h);
         const slots = [0, 1, 2, 3, 4, 5].map((k) => core.slotColor(item, k));
         if (slots.some(Boolean) || core.finishOf(item)) recolor(fitted, slots, core.finishOf(item));
+        if (cut) cut(fitted);
         holder.add(fitted);
         this.request();
-      }).catch(() => holder.add(this.partsMesh(item, t)));
+      }).catch(() => { const g = this.partsMesh(item, t); if (cut) cut(g); holder.add(g); });
+      return;
     } else if (entry && entry.fixture && entry.mount === 'wall') {
       holder.add(fixtureMesh(entry.fixture, item, this.wallHeight, t));
     } else {
       holder.add(this.partsMesh(item, t));
     }
+    if (cut) cut(holder);
+  }
+
+  // For a piece of furniture whose top is above the sloping ceiling somewhere over it: a function that cuts its meshes
+  // off along the slopes of the roof (their own materials, both sides drawn so the cut shows its inside), else null.
+  cutUnderSlope(item) {
+    const sc = this.slopeCut;
+    if (!sc || !sc.planes.length || !(item.h > 0)) return null;
+    const a = ((item.rot || 0) * Math.PI) / 180; const c = Math.abs(Math.cos(a)); const s = Math.abs(Math.sin(a));
+    const hw = ((item.w || 0) * c + (item.d || 0) * s) / 2; const hd = ((item.w || 0) * s + (item.d || 0) * c) / 2;
+    const top = (item.z || 0) + item.h;
+    let low = Infinity;
+    for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) low = Math.min(low, core.ceilingAt(sc.level, [item.x + i * hw, item.y + j * hd], sc.box));
+    if (top <= low + 1) return null;
+    return (obj) => obj.traverse((o) => {
+      if (!o.isMesh || o.userData.cut) return;
+      o.userData.cut = true;
+      const one = (m) => { const m2 = m.clone(); m2.clippingPlanes = sc.planes; m2.clipShadows = true; m2.side = THREE.DoubleSide; return m2; };
+      o.material = Array.isArray(o.material) ? o.material.map(one) : one(o.material);
+    });
   }
 
   // Simple extruded shapes, for pieces without a model (and older plans).
