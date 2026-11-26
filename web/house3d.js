@@ -2474,7 +2474,7 @@ class House3D {
         .filter((c) => c.d > 0.001 && c.d < Math.abs(ways) - 0.001).sort((p, q) => p.d - q.d);
       const at = (p) => new THREE.Vector3(p.x, y, p.z);
       const from = new THREE.Vector3(pa.x, a.y, pa.z); const to = new THREE.Vector3(pb.x, b.y, pb.z);
-      return [a, from, at(from), ...passed.map(at), at(to), to, b];
+      return this.overPassages([a, from, at(from), ...passed.map(at), at(to), to, b], y);
     }
     const from = this.onWall(a); const to = this.onWall(b);
     // the distance along the outside of the walls, starting at the front left corner
@@ -2494,7 +2494,44 @@ class House3D {
     const at = (p) => new THREE.Vector3(p.x, y, p.z);
     // In straight legs, none across the air or the facade: from the start to the wall at its own height (from and to lie
     // at the height of a and b), up or down the wall to the row, round the corners, and at the end to the part
-    return [a, from, at(from), ...passed.map(at), at(to), to, b];
+    return this.overPassages([a, from, at(from), ...passed.map(at), at(to), to, b], y);
+  }
+
+  // An open wall on the ground floor (a drive-through, an inner garage) is open up to the floor above, so a cable on
+  // the row would hang in front of the dark hole: where a straight leg on the row passes one, it goes up the wall just
+  // before it, over the top of the opening and down again just after it, as an electrician would lay it.
+  overPassages(points, y) {
+    const f0 = this.shape && this.shape.form && this.shape.form.floors[0];
+    const holes = ((f0 && f0.openings) || []).filter((o) => o.passage);
+    if (!holes.length) return points;
+    const s0 = this.shape.floors[0];
+    const over = s0.base + s0.height + 0.02 + (this.cableRows || 1) * 0.06; // above the lintel, a row of its own
+    const out = [points[0]];
+    for (let i = 1; i < points.length; i++) {
+      const p = points[i - 1]; const q = points[i];
+      const flat = Math.abs(p.y - y) < 1e-6 && Math.abs(q.y - y) < 1e-6;
+      const dx = q.x - p.x; const dz = q.z - p.z; const len = Math.hypot(dx, dz);
+      if (flat && len > 0.05) {
+        const ux = dx / len; const uz = dz / len;
+        const spans = [];
+        for (const o of holes) {
+          const cx = o.x + o.n[0] * 0.05 - p.x; const cz = o.z + o.n[1] * 0.05 - p.z; // the cable runs 5 cm out from the wall
+          if (Math.abs(cx * uz - cz * ux) > 0.2) continue; // not on this wall
+          const t = cx * ux + cz * uz;
+          const lo = Math.max(0, t - o.w / 2 - 0.15); const hi = Math.min(len, t + o.w / 2 + 0.15);
+          if (hi > lo) spans.push([lo, hi]);
+        }
+        spans.sort((m, n) => m[0] - n[0]);
+        const merged = [];
+        for (const s of spans) { const last = merged[merged.length - 1]; if (last && s[0] <= last[1]) last[1] = Math.max(last[1], s[1]); else merged.push(s.slice()); }
+        for (const [lo, hi] of merged) {
+          const at = (t, h) => new THREE.Vector3(p.x + ux * t, h, p.z + uz * t);
+          out.push(at(lo, y), at(lo, over), at(hi, over), at(hi, y));
+        }
+      }
+      out.push(q);
+    }
+    return out;
   }
 
   // A real cable on the wall: a thin dark line with clips, always there, and over it the current as moving light towards
