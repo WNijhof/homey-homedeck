@@ -171,7 +171,7 @@ Onder het tandwiel kies je per scherm:
 - Weergave, draaien, elke verdieping in 3D openen zoals je hem achterliet, lichtgloed, kamers kleuren op temperatuur of luchtvochtigheid, meubels, namen en waarden naast apparaten.
 - Tikken op een apparaat: de bediening tonen of direct schakelen. Inzoomen op een kamer die je aantikt.
 - Zijpaneel rechts, onder, of **Energie ernaast** voor een groot scherm. Welke camera en speakers erin staan.
-- De knop voor de stofzuiger, en wie er thuis is.
+- De knop voor de stofzuiger, en wie er thuis is. Daarin staan alle gebruikers van je Homey, ook gastgebruikers (na de vaste gebruikers); wie geen aanwezigheid heeft aanstaan, staat altijd op weg.
 - **Klok na 5 minuten**: uit, 's nachts of altijd. Een rustige klok met de temperatuur die langzaam over het scherm loopt.
 - **Eenvoudige weergave** voor tragere tablets.
 - **Gastweergave**: voor bezoek en kinderen, zonder bewerken of ontgrendelen. Het tandwiel vraagt dan eerst de bewerk-pincode.

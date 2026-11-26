@@ -1,4 +1,8 @@
 {
+  "0.2.31": {
+    "en": "Who is home now also shows the guest users of your Homey, after the regular users.",
+    "nl": "Wie is er thuis toont nu ook de gastgebruikers van je Homey, na de vaste gebruikers."
+  },
   "0.2.30": {
     "en": "A cable that passes an open wall in an outer wall now goes over the top of the opening instead of hanging in front of it.",
     "nl": "Een kabel die langs een open muur in de buitengevel loopt, gaat nu boven de opening langs in plaats van ervoor te hangen."

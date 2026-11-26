@@ -171,7 +171,7 @@ Under the gear you choose per screen:
 - View, turn, open each storey in 3D as you left it, light glow, tint rooms by temperature or humidity, furniture, names and values beside devices.
 - Tapping a device: show its controls or switch it at once. Zoom in on a room you tap.
 - Side panel on the right, below, or **Energy beside it** for a big screen. Which camera and speakers show in it.
-- The vacuum button, and who is home.
+- The vacuum button, and who is home. That shows all users of your Homey, guest users too (after the regular users); someone without presence switched on always shows as away.
 - **Clock after 5 minutes**: off, at night or always. A calm clock with the temperature that slowly moves over the screen.
 - **Simple view** for slower tablets.
 - **Guest view**: for visitors and children, without editing or unlocking. The gear then asks for the edit PIN first.

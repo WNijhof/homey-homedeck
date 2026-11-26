@@ -105,10 +105,11 @@ test('screens: names are checked, also for object keys', () => {
 });
 
 test('who is home: only what the page needs', async () => {
-  const x = extras({ users: { getUsers: async () => ({ a: { name: ' anna', present: true, asleep: false, email: 'x@y' }, b: { name: 'Bob', present: false, enabled: false }, c: { name: 'Gast', role: 'guest' }, d: { name: 'Cas', present: false, asleep: true } }) } });
+  const x = extras({ users: { getUsers: async () => ({ c: { name: 'Gast', role: 'guest', present: true }, a: { name: ' anna', present: true, asleep: false, email: 'x@y' }, b: { name: 'Bob', present: false, enabled: false }, d: { name: 'Cas', present: false, asleep: true }, e: { name: ' ', present: true } }) } });
   const people = await x.getPeople();
-  assert.deepStrictEqual(people.map((p) => p.initial), ['A', 'C']);
+  assert.deepStrictEqual(people.map((p) => p.initial), ['A', 'C', 'G'], 'guests count too, after the household; disabled and nameless users do not');
   assert.strictEqual(people[0].home, true);
+  assert.strictEqual(people[2].home, true, 'a guest with presence shows as home');
   assert.ok(!JSON.stringify(people).includes('x@y'));
 });
 
