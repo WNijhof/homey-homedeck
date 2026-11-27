@@ -51,7 +51,8 @@ The left bar holds the tools: Select, Room, Walls, Doors, Windows, Open wall, Fu
 ### Doors and windows
 
 - Doors and windows go on a wall. For a window you set its bottom and top (for a tall window or a French door), for a door its height.
-- Link a contact sensor, or a switch (a virtual one too), and the door or window shows open while it is on. Link a roller shutter or sun blind to a window and the 3D house shows it hanging over the window as far as it is closed (0% is fully closed, 100% fully open); this works with **Shape of the house** following the floor plan, where your own windows stand.
+- Link a contact sensor, or a switch (a virtual one too), and the door or window shows open while it is on. Link a roller shutter or sun blind to a window and the 3D house shows it hanging over the window as far as it is closed (0% is fully closed, 100% fully open); this works with **Shape of the house** following the floor plan, where your own windows stand. A garage door (a door of 2 m or more) linked to a contact sensor or a garage door opener goes up in the 3D house while it is open.
+- A roller shutter or sun blind without a smart motor, worked by two buttons in Homey (for example a copied signal of its remote): select the window and choose under **Shutter or awning with buttons** the button that opens it and the one that closes it. The dashboard shows it the way the last press left it (also when you press a button in the Homey app or in a Flow) and works it with Open and Close; it cannot stop halfway.
 - When a door or window no longer stands in a wall, for example after you made a room bigger, drag it to the wall or choose **Line up all walls**. Loose doors and windows with no wall near are not drawn in 3D.
 
 ### Furniture
@@ -74,7 +75,7 @@ The left bar holds the tools: Select, Room, Walls, Doors, Windows, Open wall, Fu
 
 - Drag devices from the list to their place. For lamps you choose the kind: ceiling, pendant, wall, floor or table lamp.
 - Several spots on one switch: select the device and choose **Place this device again**, or copy and paste it. Every copy switches the same device.
-- A switch with more buttons (in Homey for example onoff.2) shows each extra button as a device of its own in the list, with the number or name of that button after it. That way you link a lamp to the button that switches it.
+- A switch with more buttons (in Homey for example onoff.2) shows each extra button as a device of its own in the list, with the number or name of that button after it. That way you link a lamp to the button that switches it. The same goes for a remote with more buttons (button.up, button.down). A button on the plan is pressed with a tap (a doorbell never is).
 - A thermostat or air conditioner can look like a wall thermostat, a radiator valve, a fan coil unit or an air conditioner indoor unit: select it and choose under **Shown as**. An air conditioner hangs as an indoor unit high on the wall by itself, and you can choose it as the thermostat of a room. If the target temperature does not step the right way (whole degrees for an air conditioner, or 0.1° for a Tado), choose **Step of the target temperature** in the room: 0.1°, 0.5° or 1°.
 - A TV from Homey hangs on the wall as a flat TV; its screen lights up when it is on, and a tap turns it on or off.
 - Speakers: select a speaker and choose a box under **Shown as**. It then stands as a model on the plan and in 3D.
@@ -130,7 +131,7 @@ Parts such as panels, battery, car, heat pump and air conditioning appear by the
 
 At the bottom of the House panel you also choose:
 
-- **Buttons on the dashboard**: which moods and Flows show as a button in the strip at the top of the dashboard. A Flow button needs the card from [Flows](#flows).
+- **Buttons on the dashboard**: which moods and Flows show as a button in the strip at the top of the dashboard. A Flow button needs the card from [Flows](#flows). When Homey does not let HomeDeck start a mood, HomeDeck sets the lamps of that mood itself; a Flow that starts with the card from [Flows](#flows) and sets the mood works too.
 - **Variables on the dashboard**: which Logic variables you see on the dashboard.
 
 ## The dashboard

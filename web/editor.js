@@ -28,7 +28,7 @@
       device: 'Device', shape: 'Shape', auto: 'Automatic', mount: 'Sits', ceiling: 'Ceiling', wall: 'Wall', floor: 'Floor',
       reach: 'Light reach (cm)', showValue: 'Show value beside it', label: 'Label',
       furniture: 'Furniture', width: 'Width', depth: 'Depth', height: 'Height', elevation: 'Above the floor', rotation: 'Rotation (°)', colour: 'Colour',
-      door: 'Door', window: 'Window', passage: 'Open wall', passageNote: 'Click on a wall to open it up, such as between an open kitchen and the living room. Both rooms stay rooms of their own, with their own name and temperature. Choose the width in the panel or open the whole wall.', wholeWall: 'Open the whole wall', type: 'Type', flipSwing: 'Flip swing', flipHinge: 'Flip hinge', shows: 'Shows (linked devices)', noLinkable: 'No contact sensors, locks, covers or switches found.', switchNote: 'A switch, a virtual one too, shows the door or window open while it is on.', sillHeight: 'Bottom of the window (cm)', topHeight: 'Top of the window (cm)', doorHeight: 'Height (cm)', freeWallHeight: 'Height (cm, empty: up to the ceiling)', wallStyle: 'Made of', styleWall: 'Wall', styleFence: 'Fence', styleGlass: 'Glass (balcony)', lowWallNote: 'A lower wall, a fence or a glass balustrade, for a balcony or a half-high wall.',
+      door: 'Door', window: 'Window', passage: 'Open wall', passageNote: 'Click on a wall to open it up, such as between an open kitchen and the living room. Both rooms stay rooms of their own, with their own name and temperature. Choose the width in the panel or open the whole wall.', wholeWall: 'Open the whole wall', type: 'Type', flipSwing: 'Flip swing', flipHinge: 'Flip hinge', shows: 'Shows (linked devices)', noLinkable: 'No contact sensors, locks, covers or switches found.', switchNote: 'A switch, a virtual one too, shows the door or window open while it is on.', rfTitle: 'Shutter or awning with buttons', rfUp: 'Button up (open)', rfDown: 'Button down (closed)', rfNote: 'For a shutter or awning without a smart motor, worked by two buttons in Homey (a copied remote signal). The dashboard shows it where the last press put it and works it with these buttons.', sillHeight: 'Bottom of the window (cm)', topHeight: 'Top of the window (cm)', doorHeight: 'Height (cm)', freeWallHeight: 'Height (cm, empty: up to the ceiling)', wallStyle: 'Made of', styleWall: 'Wall', styleFence: 'Fence', styleGlass: 'Glass (balcony)', lowWallNote: 'A lower wall, a fence or a glass balustrade, for a balcony or a half-high wall.',
       freeWall: 'Wall', bendLeft: 'Curve one way', bendRight: 'Curve the other way', bendNote: 'A curved wall is made of short straight pieces. Undo takes it back.', placeAgain: 'Place this device again', placeAgainNote: 'Handy for several spots on one switch: every copy switches the same device.', levelLower: 'Move level down', levelHigher: 'Move level up', length: 'Length (cm)', thickness: 'Thickness (cm)',
       catalogue: 'Pieces near a wall turn to face it (Shift: place freely). R rotates 15°.',
       devices: 'Devices', search: 'Search devices', placeAll: 'Place all', unplaced: 'Not on the plan yet', elsewhere: 'Elsewhere',
@@ -104,7 +104,7 @@
       device: 'Apparaat', shape: 'Vorm', auto: 'Automatisch', mount: 'Zit', ceiling: 'Plafond', wall: 'Muur', floor: 'Vloer',
       reach: 'Bereik van het licht (cm)', showValue: 'Waarde ernaast tonen', label: 'Label',
       furniture: 'Meubels', width: 'Breedte', depth: 'Diepte', height: 'Hoogte', elevation: 'Boven de vloer', rotation: 'Draaiing (°)', colour: 'Kleur',
-      door: 'Deur', window: 'Raam', passage: 'Open muur', passageNote: 'Klik op een muur om hem open te maken, zoals tussen een open keuken en de woonkamer. Beide kamers blijven eigen kamers, met hun eigen naam en temperatuur. Kies de breedte in het paneel of maak de hele muur open.', wholeWall: 'Hele muur open', type: 'Soort', flipSwing: 'Draairichting omkeren', flipHinge: 'Scharnier omkeren', shows: 'Toont (gekoppelde apparaten)', noLinkable: 'Geen contactsensoren, sloten, zonwering of schakelaars gevonden.', switchNote: 'Een schakelaar, ook een virtuele, toont de deur of het raam open zolang hij aan staat.', sillHeight: 'Onderkant raam (cm)', topHeight: 'Bovenkant raam (cm)', doorHeight: 'Hoogte (cm)', freeWallHeight: 'Hoogte (cm, leeg: tot het plafond)', wallStyle: 'Gemaakt van', styleWall: 'Muur', styleFence: 'Hek', styleGlass: 'Glas (balkon)', lowWallNote: 'Een lagere muur, een hek of een glazen balustrade, voor een balkon of een halfhoge muur.',
+      door: 'Deur', window: 'Raam', passage: 'Open muur', passageNote: 'Klik op een muur om hem open te maken, zoals tussen een open keuken en de woonkamer. Beide kamers blijven eigen kamers, met hun eigen naam en temperatuur. Kies de breedte in het paneel of maak de hele muur open.', wholeWall: 'Hele muur open', type: 'Soort', flipSwing: 'Draairichting omkeren', flipHinge: 'Scharnier omkeren', shows: 'Toont (gekoppelde apparaten)', noLinkable: 'Geen contactsensoren, sloten, zonwering of schakelaars gevonden.', switchNote: 'Een schakelaar, ook een virtuele, toont de deur of het raam open zolang hij aan staat.', rfTitle: 'Rolluik of zonwering met knoppen', rfUp: 'Knop omhoog (open)', rfDown: 'Knop omlaag (dicht)', rfNote: 'Voor een rolluik of zonwering zonder slimme motor, bediend met twee knoppen in Homey (een gekopieerd signaal van de afstandsbediening). Het dashboard toont hem zoals de laatste druk hem liet en bedient hem met deze knoppen.', sillHeight: 'Onderkant raam (cm)', topHeight: 'Bovenkant raam (cm)', doorHeight: 'Hoogte (cm)', freeWallHeight: 'Hoogte (cm, leeg: tot het plafond)', wallStyle: 'Gemaakt van', styleWall: 'Muur', styleFence: 'Hek', styleGlass: 'Glas (balkon)', lowWallNote: 'Een lagere muur, een hek of een glazen balustrade, voor een balkon of een halfhoge muur.',
       freeWall: 'Muur', bendLeft: 'Buig de ene kant op', bendRight: 'Buig de andere kant op', bendNote: 'Een gebogen muur bestaat uit korte rechte stukjes. Met Ongedaan maken draai je het terug.', placeAgain: 'Dit apparaat nog een keer plaatsen', placeAgainNote: 'Handig voor meerdere spots op één schakelaar: elke kopie schakelt hetzelfde apparaat.', levelLower: 'Verdieping lager', levelHigher: 'Verdieping hoger', length: 'Lengte (cm)', thickness: 'Dikte (cm)',
       catalogue: 'Bij een muur draait het er vanzelf naartoe (Shift: vrij plaatsen). R draait 15°.',
       devices: 'Apparaten', search: 'Apparaat zoeken', placeAll: 'Alles plaatsen', unplaced: 'Nog niet op de plattegrond', elsewhere: 'Elders',
@@ -1936,10 +1936,22 @@
       <div class="ed-row-btns">${deleteBtn('sel')}</div>`;
   }
 
+  // The two buttons of a window's shutter: as chosen, or else from its link rf:<up>|<down>
+  function rfChoice(o) {
+    const link = (o.devices || []).find((d) => String(d).startsWith('rf:'));
+    const [up, down] = link ? String(link).slice(3).split('|') : [];
+    return { up: o.rfUp || up || '', down: o.rfDown || down || '' };
+  }
+
   function openingPanel(o) {
     // contact sensors, locks, covers, and switches that are no lamp (a virtual switch for a door without a sensor)
-    const sensorish = (d) => ['alarm_contact', 'locked', 'windowcoverings_set', 'windowcoverings_state'].some((c) => c in d.caps);
-    const linkable = [...S.devices.values()].filter((d) => sensorish(d) || ('onoff' in d.caps && core.deviceKind(d) !== 'light' && core.deviceKind(d) !== 'tv'))
+    const sensorish = (d) => ['alarm_contact', 'garagedoor_closed', 'locked', 'windowcoverings_set', 'windowcoverings_state'].some((c) => c in d.caps);
+    // Buttons (a learned remote): two of them can work a shutter or awning of a window
+    const buttons = [...S.devices.values()].filter((d) => 'button' in d.caps && !d.rf).sort((a, b) => a.name.localeCompare(b.name));
+    const chosen = rfChoice(o);
+    const pick = (which, label) => field(label, `<select data-rf="${which}"><option value="">${esc(T.none)}</option>${buttons.map((d) => `<option value="${esc(d.id)}"${chosen[which] === d.id ? ' selected' : ''}>${esc(d.name)}</option>`).join('')}</select>`);
+    const rf = o.type === 'window' && (buttons.length || chosen.up || chosen.down) ? `<h3>${T.rfTitle}</h3><div class="ed-two">${pick('up', T.rfUp)}${pick('down', T.rfDown)}</div><p class="ed-note">${T.rfNote}</p>` : '';
+    const linkable = [...S.devices.values()].filter((d) => !d.rf).filter((d) => sensorish(d) || ('onoff' in d.caps && core.deviceKind(d) !== 'light' && core.deviceKind(d) !== 'tv'))
       .sort((a, b) => (sensorish(b) - sensorish(a)) || a.name.localeCompare(b.name));
     const list = linkable.length
       ? linkable.map((d) => `<label class="ed-check"><input type="checkbox" data-link="${esc(d.id)}"${(o.devices || []).includes(d.id) ? ' checked' : ''}>${esc(d.name)} <span class="ed-note" style="margin:0">${esc(zoneName(d.zone))}</span></label>`).join('')
@@ -1957,7 +1969,7 @@
       ${field(T.width, input('sel.width', Math.round(o.width), 'number'))}
       ${o.type === 'window' ? `<div class="ed-two">${field(T.sillHeight, input('sel.sill', o.sill != null ? o.sill : core.DEFAULTS.windowSill, 'number'))}${field(T.topHeight, input('sel.top', o.top || core.DEFAULTS.windowTop, 'number'))}</div>` : field(T.doorHeight, input('sel.height', o.height || core.DEFAULTS.doorHeight, 'number'))}
       ${o.type === 'door' ? `<div class="ed-row-btns"><button type="button" class="ed-btn" data-action="flip-swing">${T.flipSwing}</button><button type="button" class="ed-btn" data-action="flip-hinge">${T.flipHinge}</button></div>` : `<div class="ed-row-btns"><button type="button" class="ed-btn" data-action="flip-blind">${T.flipSwing}</button></div>`}
-      <h3>${T.shows}</h3>${list}<p class="ed-note">${T.switchNote}</p>
+      <h3>${T.shows}</h3>${list}<p class="ed-note">${T.switchNote}</p>${rf}
       <div class="ed-row-btns">${deleteBtn('sel')}</div>`;
   }
 
@@ -2727,6 +2739,19 @@
         if (el.checked) set.add(el.dataset.slopeSide); else set.delete(el.dataset.slopeSide);
         if (set.size) lv.slope = Object.assign({ knee: 100, pitch: 45 }, lv.slope, { sides: core.SLOPE_SIDES.filter((k) => set.has(k)) });
         else delete lv.slope;
+      });
+      return;
+    }
+    if (el.dataset.rf) {
+      commit(() => {
+        const o = selectedObject();
+        const now = rfChoice(o);
+        now[el.dataset.rf === 'up' ? 'up' : 'down'] = el.value;
+        if (now.up) o.rfUp = now.up; else delete o.rfUp;
+        if (now.down) o.rfDown = now.down; else delete o.rfDown;
+        // Both buttons chosen: the window shows and works the shutter they make (rf:<up>|<down>, see lib/DeviceHub.js)
+        o.devices = (o.devices || []).filter((d) => !String(d).startsWith('rf:'));
+        if (o.rfUp && o.rfDown) o.devices.push(`rf:${o.rfUp}|${o.rfDown}`);
       });
       return;
     }

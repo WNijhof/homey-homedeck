@@ -1,4 +1,8 @@
 {
+  "0.2.32": {
+    "en": "Moods on the dashboard work again: when Homey does not let HomeDeck start a mood, HomeDeck sets its lamps itself (or a Flow with the HomeDeck button card does). Buttons of a learned remote (a copied RF signal) can be pressed from the plan, and two of them (up and down) can work a roller shutter or awning on a window, which then shows open or closed on the dashboard. A garage door in the 3D house goes up while its sensor says it is open.",
+    "nl": "Moods op het dashboard werken weer: laat Homey HomeDeck een mood niet starten, dan zet HomeDeck de lampen zelf (of een Flow met de HomeDeck-knopkaart). Knoppen van een ingeleerde afstandsbediening (een gekopieerd RF-signaal) druk je in vanaf de plattegrond, en twee ervan (omhoog en omlaag) bedienen een rolluik of zonwering bij een raam, die dan open of dicht op het dashboard staat. Een garagedeur in het 3D-huis gaat omhoog zolang zijn sensor zegt dat hij open is."
+  },
   "0.2.31": {
     "en": "Who is home now also shows the guest users of your Homey, after the regular users.",
     "nl": "Wie is er thuis toont nu ook de gastgebruikers van je Homey, na de vaste gebruikers."

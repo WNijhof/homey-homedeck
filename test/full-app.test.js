@@ -449,3 +449,76 @@ test('the hours of the weather forecast say whether the sun is down then', async
     assert.strictEqual(w.now.night, undefined, 'only the hours carry it: the current icon already knows');
   });
 });
+
+test('a mood Homey refuses to start: HomeDeck sets its lamps itself, or the card starts it', async () => {
+  await withApp({}, async ({ app, api, homey }, get) => {
+    const plan = app.plans.list()[0];
+    plan.actions = [{ kind: 'mood', id: 'm1', name: 'Filmavond' }];
+    app.plans.save(plan.id, plan);
+    api.moods.setMood = async () => { throw new Error('Missing Scopes'); };
+    api.moods.getMood = async ({ id }) => ({ id, name: 'Filmavond', devices: { d_floor: { state: { onoff: true, dim: 0.2, light_temperature: 0.3 } }, d_kitchen: { state: { onoff: false, dim: 0.5 } } } });
+    assert.strictEqual((await get('/api/actions/run', { method: 'POST', body: { plan: plan.id, kind: 'mood', id: 'm1' } })).status, 200);
+    const devices = await api.devices.getDevices();
+    assert.strictEqual(devices.d_floor.capabilitiesObj.dim.value, 0.2);
+    assert.strictEqual(devices.d_floor.capabilitiesObj.light_temperature.value, 0.3);
+    assert.strictEqual(devices.d_floor.capabilitiesObj.onoff.value, true);
+    assert.strictEqual(devices.d_kitchen.capabilitiesObj.onoff.value, false);
+    assert.strictEqual(devices.d_kitchen.capabilitiesObj.dim.value, 1, 'a lamp that goes off keeps its brightness');
+    // nothing to set: the refusal comes back
+    api.moods.getMood = async () => ({ devices: {} });
+    assert.strictEqual((await get('/api/actions/run', { method: 'POST', body: { plan: plan.id, kind: 'mood', id: 'm1' } })).status, 500);
+    // the HomeDeck card lists the mood button too, and fires for it
+    const found = await homey.cards.listeners['button-pressed.button']('film');
+    assert.deepStrictEqual(found.map((b) => b.id), ['mood:m1']);
+    homey.cards.args['button-pressed'] = [{ button: found[0] }];
+    assert.strictEqual((await get('/api/actions/run', { method: 'POST', body: { plan: plan.id, kind: 'mood', id: 'm1' } })).status, 200);
+    assert.strictEqual(homey.cards.trigger['button-pressed'].pop().state.key, 'mood:m1');
+  });
+});
+
+test('buttons of a learned remote: pressed from the plan, and two of them work a shutter on a window', async () => {
+  const { demoDevices: demo } = require('./demo-house');
+  const devices = [...demo('nl'),
+    { id: 'd_rf', name: 'Rolluik', zone: 'z_living', cls: 'other', caps: { 'button.up': null, 'button.down': null } },
+    { id: 'd_sun_up', name: 'Zonwering omhoog', zone: 'z_living', cls: 'other', caps: { button: null } },
+    { id: 'd_sun_down', name: 'Zonwering omlaag', zone: 'z_living', cls: 'other', caps: { button: null } }];
+  await withApp({ devices }, async ({ app, api, homey }, get) => {
+    const plan = app.plans.list()[0];
+    const win = plan.levels[0].openings.find((o) => o.id === 'o_w_garden');
+    Object.assign(win, { rfUp: 'd_rf::up', rfDown: 'd_rf::down', devices: ['rf:d_rf::up|d_rf::down'] });
+    plan.levels[0].openings.find((o) => o.id === 'o_w_kitchen').devices = ['rf:d_sun_up|d_sun_down'];
+    app.plans.save(plan.id, plan);
+    let list = (await get('/api/data')).json.devices;
+    const byId = new Map(list.map((d) => [d.id, d]));
+    assert.deepStrictEqual(byId.get('d_rf::up').caps, { button: null }, 'each button of the remote is a device of its own');
+    assert.ok(byId.has('d_rf::down'));
+    const shutter = byId.get('rf:d_rf::up|d_rf::down');
+    assert.strictEqual(shutter.cls, 'blinds');
+    assert.strictEqual(shutter.caps.windowcoverings_state, null, 'not pressed yet: unknown');
+    assert.strictEqual(byId.get('rf:d_sun_up|d_sun_down').name, 'Zonwering');
+    // a plain button is pressed
+    assert.strictEqual((await get('/api/capability', { method: 'POST', body: { deviceId: 'd_sun_up', capabilityId: 'button', value: false } })).status, 200);
+    assert.strictEqual((await api.devices.getDevices()).d_sun_up.capabilitiesObj.button.value, true, 'a press is always true');
+    // down on the shutter presses the down button of the remote
+    assert.strictEqual((await get('/api/capability', { method: 'POST', body: { deviceId: 'rf:d_rf::up|d_rf::down', capabilityId: 'windowcoverings_state', value: 'down' } })).status, 200);
+    assert.strictEqual((await api.devices.getDevices()).d_rf.capabilitiesObj['button.down'].value, true);
+    await new Promise((r) => setTimeout(r, 350));
+    assert.ok(homey.realtimeEvents.some(([e, d]) => e === 'caps' && d['rf:d_rf::up|d_rf::down'] && d['rf:d_rf::up|d_rf::down'].windowcoverings_state === 'down'));
+    // stop is not possible; a shutter that is on no plan is not worked
+    assert.strictEqual((await get('/api/capability', { method: 'POST', body: { deviceId: 'rf:d_rf::up|d_rf::down', capabilityId: 'windowcoverings_state', value: 'idle' } })).status, 500);
+    assert.strictEqual((await get('/api/capability', { method: 'POST', body: { deviceId: 'rf:d_sun_down|d_sun_up', capabilityId: 'windowcoverings_state', value: 'up' } })).status, 500);
+    // pressed somewhere else in Homey (its own app, a Flow): the shutter follows
+    await new Promise((r) => setTimeout(r, 5));
+    (await api.devices.getDevices()).d_rf.report('button.up', true);
+    list = (await get('/api/data')).json.devices;
+    assert.strictEqual(list.find((d) => d.id === 'rf:d_rf::up|d_rf::down').caps.windowcoverings_state, 'up');
+    // kept over a restart
+    await new Promise((r) => setTimeout(r, 2100));
+    assert.ok(homey.store.get('buttonPresses')['d_rf::up'] > 0);
+    // the report keeps the two buttons without their Homey ids
+    const report = (await get('/api/diagnosis-report?plan=1')).json;
+    const opening = report.report.snapshot.plan.levels[0].openings.find((o) => o.id === 'o_w_garden');
+    assert.match(opening.devices[0], /^rf:dev-\d+::up\|dev-\d+::down$/);
+    assert.ok(!JSON.stringify(report).includes('d_rf'));
+  });
+});

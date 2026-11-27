@@ -408,7 +408,7 @@ class House3D {
     this.root = new THREE.Group();
     this.scene.add(this.root);
     for (const c of Object.values(this.cards || {})) c.el.remove();
-    this.flows = []; this.fans = []; this.cards = {}; this.floorMeshes = []; this.windows = []; this.shutters = []; this.tags = [];
+    this.flows = []; this.fans = []; this.cards = {}; this.floorMeshes = []; this.windows = []; this.shutters = []; this.garageDoors = []; this.tags = [];
     this.fades = new Map(); this.fadesReady = false;
     this.glows = []; this.panelMat = null; this.cable = null; this.soc = null;
   }
@@ -1015,6 +1015,8 @@ class House3D {
           gd.position.set(o.x + o.n[0] * 0.005, y0, o.z + o.n[1] * 0.005);
           gd.rotation.y = Math.atan2(o.n[0], o.n[1]);
           fg.add(gd);
+          // Linked to a contact sensor or a garage door opener: it goes up when the door is open (updateLive)
+          if (o.devices && o.devices.length) this.garageDoors.push({ leaf: gd.userData.leaf, hole: gd.userData.hole, h: gd.userData.h, devices: o.devices });
           continue;
         }
         add(o.w, o.x + o.n[0] * 0.005, o.z + o.n[1] * 0.005, Math.atan2(o.n[0], o.n[1]), o);
@@ -1781,9 +1783,19 @@ class House3D {
     const g = new THREE.Group();
     const leaf = new THREE.MeshStandardMaterial({ color: this.theme.night ? '#9a9c9f' : '#dcdedf', roughness: 0.5, metalness: 0.2 });
     g.add(LOOK.box(w + 0.12, h + 0.06, 0.05, M.frame, 0, 0, 0.01));
-    g.add(LOOK.box(w, h, 0.06, leaf, 0, 0, 0.03));
+    // The dark garage behind the door, seen when the door is up
+    const hole = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ color: '#232322', roughness: 1 }));
+    hole.position.set(0, h / 2, 0.045);
+    hole.visible = false;
+    g.add(hole);
+    // The leaf with its panels, in a group of its own that rolls up into the top of the opening
+    const door = new THREE.Group();
+    door.add(LOOK.box(w, h, 0.06, leaf, 0, 0, 0.03));
     const panels = Math.max(3, Math.round(h / 0.5));
-    for (let k = 1; k < panels; k++) g.add(LOOK.box(w, 0.025, 0.07, M.frame, 0, (h / panels) * k, 0.03));
+    for (let k = 1; k < panels; k++) door.add(LOOK.box(w, 0.025, 0.07, M.frame, 0, (h / panels) * k, 0.03));
+    door.position.z = 0.02;
+    g.add(door);
+    g.userData = { leaf: door, hole, h };
     return g;
   }
 
@@ -2728,6 +2740,13 @@ class House3D {
       s.slats.visible = closed > 0.02;
       s.slats.scale.y = Math.max(0.001, s.h * closed);
       s.slats.position.set(0, s.top - (s.h * closed) / 2, 0.1);
+    }
+    // Garage doors: up when their sensor says the door is open, only the top panel still showing
+    for (const gd of this.garageDoors || []) {
+      const open = !!core && core.openState(gd.devices.map((id) => byId.get(id)).filter(Boolean)) === true;
+      gd.leaf.scale.y = open ? 0.12 : 1;
+      gd.leaf.position.y = open ? gd.h * 0.88 : 0;
+      gd.hole.visible = open;
     }
     // The outdoor lamps as they really are: at night with their pool of light
     const on = (ids) => ids.some((id) => { const d = byId.get(id); return !!d && !!core && core.isOn(d); });

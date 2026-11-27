@@ -7,7 +7,7 @@
   const STRINGS = {
     en: {
       noPlan: 'No floor plan yet. Draw one in the HomeDeck editor.',
-      on: 'On', brightness: 'Brightness', position: 'Position', open: 'Open', close: 'Close', stop: 'Stop',
+      on: 'On', brightness: 'Brightness', position: 'Position', open: 'Open', close: 'Close', stop: 'Stop', press: 'Press',
       target: 'Target', temperature: 'Temperature', humidity: 'Humidity', power: 'Power',
       locked: 'Locked', unlocked: 'Unlocked', lock: 'Lock', unlock: 'Unlock', confirmUnlock: 'Tap again to unlock',
       lights: 'Lights', allOn: 'All on', allOff: 'All off', devices: 'Devices', play: 'Play', pause: 'Pause',
@@ -27,7 +27,7 @@
     },
     nl: {
       noPlan: 'Nog geen plattegrond. Teken er een in de editor van HomeDeck.',
-      on: 'Aan', brightness: 'Helderheid', position: 'Stand', open: 'Open', close: 'Dicht', stop: 'Stop',
+      on: 'Aan', brightness: 'Helderheid', position: 'Stand', open: 'Open', close: 'Dicht', stop: 'Stop', press: 'Indrukken',
       target: 'Doel', temperature: 'Temperatuur', humidity: 'Luchtvochtigheid', power: 'Vermogen',
       locked: 'Op slot', unlocked: 'Niet op slot', lock: 'Op slot doen', unlock: 'Ontgrendelen', confirmUnlock: 'Tik nogmaals om te ontgrendelen',
       lights: 'Lampen', allOn: 'Alles aan', allOff: 'Alles uit', devices: 'Apparaten', play: 'Afspelen', pause: 'Pauze',
@@ -612,7 +612,10 @@
     setTimeout(() => { el.hidden = !!currentLevel(); }, 2000);
   }
 
-  // Tap: switch lights, plugs, covers and players. Everything else opens its popup.
+  // A button of a learned remote (a copied RF signal) is pressed by a tap; a doorbell is never rung from the screen.
+  const pressable = (dev) => 'button' in dev.caps && !dev.rf && dev.cls !== 'doorbell' && !('alarm_doorbell' in dev.caps) && !('doorbell' in dev.caps) && !/(deurbel|doorbell)/i.test(dev.name || '');
+
+  // Tap: switch lights, plugs, covers, players and buttons. Everything else opens its popup.
   function primaryAction(item) {
     const dev = state.devices.get(item.deviceId);
     if (!dev || !dev.available) return openSheet({ type: 'device', id: item.id });
@@ -624,6 +627,7 @@
       if (typeof c.windowcoverings_set === 'number') return setCap(dev.id, 'windowcoverings_set', c.windowcoverings_set > 0.5 ? 0 : 1);
       if ('windowcoverings_state' in c) return setCap(dev.id, 'windowcoverings_state', c.windowcoverings_state === 'up' ? 'down' : 'up');
     }
+    if (kind === 'other' && pressable(dev)) return setCap(dev.id, 'button', true);
     return openSheet({ type: 'device', id: item.id });
   }
 
@@ -687,7 +691,9 @@
     if ('onoff' in c) rows.push(`<div class="fp-row"><span class="fp-name">${T.on}</span><button type="button" class="fp-toggle ${c.onoff ? 'on' : ''}" data-act="toggle" data-dev="${esc(dev.id)}" data-cap="onoff"></button></div>`);
     if (typeof c.dim === 'number') rows.push(`<div><div class="fp-row"><span class="fp-name">${T.brightness}</span><span class="fp-val">${Math.round(c.dim * 100)}%</span></div><input class="fp-range" type="range" min="1" max="100" value="${Math.round(c.dim * 100)}" data-act="range" data-dev="${esc(dev.id)}" data-cap="dim" data-scale="100"></div>`);
     if (typeof c.windowcoverings_set === 'number') rows.push(`<div><div class="fp-row"><span class="fp-name">${T.position}</span><span class="fp-val">${Math.round(c.windowcoverings_set * 100)}%</span></div><input class="fp-range" type="range" min="0" max="100" value="${Math.round(c.windowcoverings_set * 100)}" data-act="range" data-dev="${esc(dev.id)}" data-cap="windowcoverings_set" data-scale="100"></div>`);
-    if ('windowcoverings_state' in c) rows.push(`<div class="fp-btns"><button type="button" class="fp-btn" data-act="set" data-dev="${esc(dev.id)}" data-cap="windowcoverings_state" data-value="up">${T.open}</button><button type="button" class="fp-btn" data-act="set" data-dev="${esc(dev.id)}" data-cap="windowcoverings_state" data-value="idle">${T.stop}</button><button type="button" class="fp-btn" data-act="set" data-dev="${esc(dev.id)}" data-cap="windowcoverings_state" data-value="down">${T.close}</button></div>`);
+    // A shutter of two buttons only goes up or down: no stop
+    if ('windowcoverings_state' in c) rows.push(`<div class="fp-btns"><button type="button" class="fp-btn${dev.rf && c.windowcoverings_state === 'up' ? ' primary' : ''}" data-act="set" data-dev="${esc(dev.id)}" data-cap="windowcoverings_state" data-value="up">${T.open}</button>${dev.rf ? '' : `<button type="button" class="fp-btn" data-act="set" data-dev="${esc(dev.id)}" data-cap="windowcoverings_state" data-value="idle">${T.stop}</button>`}<button type="button" class="fp-btn${dev.rf && c.windowcoverings_state === 'down' ? ' primary' : ''}" data-act="set" data-dev="${esc(dev.id)}" data-cap="windowcoverings_state" data-value="down">${T.close}</button></div>`);
+    if (pressable(dev)) rows.push(`<div class="fp-btns"><button type="button" class="fp-btn" data-act="press" data-dev="${esc(dev.id)}">${T.press}</button></div>`);
     if (typeof c.target_temperature === 'number') {
       const u = (dev.units && dev.units.target_temperature) || {};
       rows.push(`<div class="fp-row"><span class="fp-name">${T.target}</span><div class="fp-steps"><button type="button" class="fp-step" data-act="step" data-dev="${esc(dev.id)}" data-cap="target_temperature" data-step="${-stepOf(u, dev.id)}">−</button><span class="fp-big">${c.target_temperature}°</span><button type="button" class="fp-step" data-act="step" data-dev="${esc(dev.id)}" data-cap="target_temperature" data-step="${stepOf(u, dev.id)}">+</button></div></div>`);
@@ -802,6 +808,7 @@
     const act = el.dataset.act;
     if (act === 'toggle' && dev) setCap(dev.id, el.dataset.cap, !dev.caps[el.dataset.cap]);
     if (act === 'set' && dev) setCap(dev.id, el.dataset.cap, el.dataset.value);
+    if (act === 'press' && dev) setCap(dev.id, 'button', true);
     if (act === 'step' && dev) {
       const u = (dev.units && dev.units[el.dataset.cap]) || {};
       const step = Math.abs(Number(el.dataset.step)) || 0.5;

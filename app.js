@@ -54,6 +54,9 @@ class FloorplanApp extends Homey.App {
     const emit = (event, data) => this.emit(event, data);
     this.plans = new PlanStore(this.homey, emit);
     this.hub = new DeviceHub(this.homey, emit);
+    // Shutters worked by two buttons are linked to the windows of the plans
+    this.hub.coverIds = () => this.plans.list().flatMap((p) => (p.levels || []).flatMap((l) => (l.openings || [])
+      .flatMap((o) => (Array.isArray(o.devices) ? o.devices : []).filter((d) => typeof d === 'string' && d.startsWith(DeviceHub.RF)))));
     this.energy = new EnergyHub(this.hub, () => this.energyConfig());
     this.energyDetails = new EnergyDetails(this);
     this.hubReady = this.hub.init().catch((err) => {
@@ -374,12 +377,12 @@ class FloorplanApp extends Homey.App {
       .sort((a, b) => a.name.localeCompare(b.name));
   }
 
-  // The Flow buttons of all plans, each once.
+  // The Flow and mood buttons of all plans, each once.
   planButtons() {
     const seen = new Map();
     for (const p of this.plans.list()) {
       const vacuums = (p.levels || []).flatMap((l) => (l.rooms || []).map((r) => r.vacuum).filter(Boolean));
-      for (const a of (p.actions || []).concat(vacuums)) if (a && a.kind !== 'mood' && !seen.has(`${a.kind}:${a.id}`)) seen.set(`${a.kind}:${a.id}`, { name: a.name || '', id: `${a.kind}:${a.id}`, description: p.name });
+      for (const a of (p.actions || []).concat(vacuums)) if (a && !seen.has(`${a.kind}:${a.id}`)) seen.set(`${a.kind}:${a.id}`, { name: a.name || '', id: `${a.kind}:${a.id}`, description: p.name });
     }
     return [...seen.values()];
   }
@@ -406,14 +409,14 @@ class FloorplanApp extends Homey.App {
     const known = this.plans.list().some((p) => (!plan || p.id === plan) && buttons(p).some((a) => a.kind === kind && a.id === id));
     if (!known) throw Object.assign(new Error('Not a button of this plan'), { status: 403 });
     const key = `${kind}:${id}`;
-    if (kind !== 'mood' && await this.buttonCardUsed(key)) {
+    if (await this.buttonCardUsed(key)) {
       await this.buttonCard.trigger({}, { key });
       return true;
     }
     await this.hubReady;
     const { flow, moods } = this.hub.api;
     try {
-      if (kind === 'mood') await moods.setMood({ id });
+      if (kind === 'mood') await moods.setMood({ id }).catch((err) => this.applyMood(id, err));
       else if (kind === 'advanced') await flow.triggerAdvancedFlow({ id });
       else await flow.triggerFlow({ id });
     } catch (err) {
@@ -425,6 +428,29 @@ class FloorplanApp extends Homey.App {
         : 'Homey does not let HomeDeck start this Flow. Start the Flow with the card "A HomeDeck button is pressed" (under HomeDeck) and choose this button: then it works.'), { status: 409 });
     }
     return true;
+  }
+
+  // Homey does not always let an app start a mood ("Missing Scopes"), but it may read it and switch devices: then
+  // HomeDeck sets each lamp of the mood itself, colour and brightness first and on or off last.
+  async applyMood(id, cause) {
+    const mood = await this.hub.api.moods.getMood({ id }).catch(() => null);
+    const devices = mood && mood.devices && typeof mood.devices === 'object' ? mood.devices : null;
+    if (!devices || !Object.keys(devices).length) throw cause;
+    this.log('Mood set by HomeDeck itself:', cause && cause.message);
+    const ORDER = ['light_mode', 'light_temperature', 'light_hue', 'light_saturation', 'dim', 'onoff'];
+    const rank = (cap) => (ORDER.includes(cap) ? ORDER.indexOf(cap) : ORDER.length - 1);
+    const results = await Promise.all(Object.entries(devices).map(async ([deviceId, entry]) => {
+      const st = (entry && entry.state) || {};
+      // A lamp that goes off only gets "off"; the rest of its state stays for the next time
+      const caps = st.onoff === false ? ['onoff'] : Object.keys(st).sort((a, b) => rank(a) - rank(b));
+      let ok = true;
+      for (const capabilityId of caps) {
+        await this.hub.api.devices.setCapabilityValue({ deviceId, capabilityId, value: st[capabilityId] })
+          .catch((err) => { ok = false; this.error('Mood device', deviceId, capabilityId, err.message); });
+      }
+      return ok;
+    }));
+    if (!results.some(Boolean)) throw cause;
   }
 
   // Buttons whose Flow or mood is gone from Homey go off the plans. Only for a kind Homey could list.

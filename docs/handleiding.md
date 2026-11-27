@@ -51,7 +51,8 @@ In de linkerbalk staan de gereedschappen: Selecteren, Kamer, Muren, Deuren, Rame
 ### Deuren en ramen
 
 - Deuren en ramen plaats je op een muur. Bij een raam stel je de onderkant en bovenkant in (voor een hoog raam of een openslaande deur), bij een deur de hoogte.
-- Koppel een contactsensor, of een schakelaar (ook een virtuele), dan staat de deur of het raam open zolang die aan staat. Koppel je een rolluik of zonwering aan een raam, dan komt die in het 3D-huis net zo ver voor het raam te hangen als hij dicht is (0% is helemaal dicht, 100% helemaal open); dat werkt met **Vorm van het huis** op de plattegrond, waar je eigen ramen staan.
+- Koppel een contactsensor, of een schakelaar (ook een virtuele), dan staat de deur of het raam open zolang die aan staat. Koppel je een rolluik of zonwering aan een raam, dan komt die in het 3D-huis net zo ver voor het raam te hangen als hij dicht is (0% is helemaal dicht, 100% helemaal open); dat werkt met **Vorm van het huis** op de plattegrond, waar je eigen ramen staan. Een garagedeur (een deur van 2 m of breder) met een contactsensor of garagedeuropener gaat in het 3D-huis omhoog zolang hij open staat.
+- Een rolluik of zonwering zonder slimme motor, bediend met twee knoppen in Homey (bijvoorbeeld een gekopieerd signaal van de afstandsbediening): selecteer het raam en kies onder **Rolluik of zonwering met knoppen** de knop die hem opent en de knop die hem sluit. Het dashboard toont hem zoals de laatste druk hem liet (ook als je in de Homey-app of in een Flow op een knop drukt) en bedient hem met Open en Dicht; halverwege stoppen kan niet.
 - Staat een deur of raam niet meer in een muur, bijvoorbeeld nadat je een kamer groter maakte, sleep hem dan naar de muur of kies **Alle muren uitlijnen**. Losse ramen en deuren zonder muur in de buurt worden in 3D niet getekend.
 
 ### Meubels
@@ -74,7 +75,7 @@ In de linkerbalk staan de gereedschappen: Selecteren, Kamer, Muren, Deuren, Rame
 
 - Apparaten sleep je uit de lijst naar hun plek. Bij lampen kies je de soort: plafond-, hang-, wand-, staande of tafellamp.
 - Meerdere spots op één schakelaar: selecteer het apparaat en kies **Dit apparaat nog een keer plaatsen**, of kopieer en plak het. Elke kopie schakelt hetzelfde apparaat.
-- Een schakelaar met meer knoppen (in Homey bijvoorbeeld onoff.2) staat per extra knop als eigen apparaat in de lijst, met het nummer of de naam van die knop erachter. Zo koppel je een lamp aan de knop die hem schakelt.
+- Een schakelaar met meer knoppen (in Homey bijvoorbeeld onoff.2) staat per extra knop als eigen apparaat in de lijst, met het nummer of de naam van die knop erachter. Zo koppel je een lamp aan de knop die hem schakelt. Dat geldt ook voor een afstandsbediening met meer knoppen (button.up, button.down). Een knop op de plattegrond druk je in met een tik (een deurbel nooit).
 - Een thermostaat of airco kan er als wandthermostaat, radiatorknop, fancoil of airco-binnenunit uitzien: selecteer hem en kies onder **Weergave**. Een airco staat vanzelf als binnenunit hoog aan de muur, en je kiest hem ook als thermostaat van een kamer. Stapt de doeltemperatuur niet met de goede stap (bijvoorbeeld hele graden bij een airco, of 0,1° bij een Tado), kies dan in de kamer bij **Stap van de doeltemperatuur** 0,1°, 0,5° of 1°.
 - Een tv uit Homey hangt als platte tv aan de muur; het scherm licht op als hij aan staat, en met een tik zet je hem aan of uit.
 - Speakers: selecteer een speaker en kies onder **Weergave** een box. Die staat dan als model op de plattegrond en in 3D.
@@ -130,7 +131,7 @@ Onderdelen zoals panelen, accu, auto, warmtepomp en airco verschijnen vanzelf al
 
 Onderaan het paneel Huis kies je ook:
 
-- **Knoppen op het dashboard**: welke moods en Flows als knop in de strook bovenaan het dashboard staan. Een Flowknop heeft de kaart uit [Flows](#flows) nodig.
+- **Knoppen op het dashboard**: welke moods en Flows als knop in de strook bovenaan het dashboard staan. Een Flowknop heeft de kaart uit [Flows](#flows) nodig. Laat Homey HomeDeck een mood niet starten, dan zet HomeDeck de lampen van die mood zelf; een Flow die met de kaart uit [Flows](#flows) begint en de mood zet, werkt ook.
 - **Variabelen op het dashboard**: welke Logic-variabelen je op het dashboard ziet.
 
 ## Het dashboard

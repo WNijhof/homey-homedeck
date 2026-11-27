@@ -35,7 +35,7 @@
     st().devices.forEach(function (d) { list.push(d); });
     return list;
   }
-  var isOpen = function (d) { return d.caps.alarm_contact === true; };
+  var isOpen = function (d) { return d.caps.alarm_contact === true || d.caps.garagedoor_closed === false; };
   // Also what only its name tells is a lamp, on a plug; other sockets (a fridge) stay on
   var LAMP_NAME = /(lamp|licht|light|verlichting)/i;
   var isLightOn = function (d) { return (core.deviceKind(d) === 'light' || ('onoff' in d.caps && LAMP_NAME.test(d.name))) && core.isOn(d); };
