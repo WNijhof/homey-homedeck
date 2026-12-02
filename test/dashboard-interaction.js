@@ -342,6 +342,22 @@
     await wait(1200);
     report.actionShown = /Filmavond/.test(document.getElementById('actions').textContent);
 
+    // A lamp button switches the lamps of its level: all off when one is on, then all on again
+    const onLevel = new Set((st().plan.levels.find((l) => l.id === firstLevel).items || []).filter((it) => it.kind === 'device').map((it) => it.deviceId));
+    const levelLamps = [...st().devices.values()].filter((d) => onLevel.has(d.id) && d.cls === 'light' && 'onoff' in d.caps);
+    st().plan.actions = [{ kind: 'lights', id: firstLevel, name: 'Lampen' }];
+    if (levelLamps.length) {
+      levelLamps[0].caps.onoff = true;
+      await wait(1200);
+      report.lightsChipOn = /\d+\/\d+/.test(document.querySelector('#actions [data-x=lights]').textContent);
+      document.querySelector('#actions [data-x=lights]').click();
+      for (let i = 0; i < 30 && levelLamps.some((d) => d.caps.onoff === true); i++) await wait(100);
+      report.lightsButtonOff = levelLamps.every((d) => d.caps.onoff === false);
+      document.querySelector('#actions [data-x=lights]').click();
+      for (let i = 0; i < 30 && levelLamps.some((d) => d.caps.onoff !== true); i++) await wait(100);
+      report.lightsButtonOn = levelLamps.every((d) => d.caps.onoff === true);
+    } else report.lightsButtonOff = 'no lamps on the first level';
+
     // An own photo takes the place of the 3D house, with a card and a click area on each part drawn on it.
     closeAnySheet();
     st().plan.house = { photo: { src: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', ratio: 0.6, areas: [{ kind: 'solar', pts: [[0.1, 0.1], [0.5, 0.1], [0.5, 0.4]] }, { kind: 'level', id: firstLevel, pts: [[0.1, 0.5], [0.9, 0.5], [0.9, 0.9]] }] } };

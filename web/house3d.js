@@ -562,6 +562,8 @@ class House3D {
       floor.receiveShadow = true;
       floor.userData.ground = true;
       this.root.add(floor);
+      // The garden the owner drew is part of the house: it stays, only the made-up garden around it goes
+      if (this.own) this.buildOwnGarden(this.own);
       return;
     }
     // A lawn that fades into the page at its edge
@@ -1257,6 +1259,7 @@ class House3D {
   // The roof in its own frame: length L along x, span S along z; turned when the ridge runs front to back.
   // live: the windows in the roof light up with the lamps of the top storey (not so for a neighbour's roof)
   // opts.gableFrom: the brick gable ends start that high above the eaves (the walls of the storey below fill the rest)
+  // opts.joined(sd): whether another house stands against the left (-1) or right (1) end, for a neighbour's own roof
   buildRoof(t, set, shape, W, D, parent, eaves, live = true, opts = {}) {
     const M = this.M;
     const turned = set.ridge === 'depth' && set.roof !== 'flat';
@@ -1270,7 +1273,7 @@ class House3D {
     const pitch = THREE.MathUtils.degToRad(set.pitch);
     const rise = (S / 2) * Math.tan(pitch);
     // Beside a neighbour the roof ends at the party wall, without the overhang: else the two roofs lie over each other
-    const nb = (sd) => set.between || (set.oneSide && set.neighbour === (sd < 0 ? 'left' : 'right'));
+    const nb = (sd) => (opts.joined ? opts.joined(sd) : set.between || (set.oneSide && set.neighbour === (sd < 0 ? 'left' : 'right')));
     const ovA = !turned && nb(-1) ? 0 : ov; const ovB = !turned && nb(1) ? 0 : ov; // at the left and right end of the ridge
     const x0 = -L / 2 - ovA; const x1 = L / 2 + ovB; const z0 = -S / 2 - ov; const z1 = S / 2 + ov;
     const drop = ov * Math.tan(pitch);
@@ -1302,14 +1305,18 @@ class House3D {
       top = eaves + h;
     } else {
       const r = set.roof === 'hip' ? Math.max(0, L / 2 - S / 2) : L / 2 + ov;
-      const ridge0 = set.roof === 'hip' ? -r : x0; const ridge1 = set.roof === 'hip' ? r : x1;
+      // One hip roof with the neighbours: no hip at a party wall, the ridge runs on to it (and into the neighbour's roof)
+      const shared = (sd) => set.roof === 'hip' && set.sharedRoof && !turned && nb(sd);
+      const ridge0 = set.roof === 'hip' && !shared(-1) ? -r : x0; const ridge1 = set.roof === 'hip' && !shared(1) ? r : x1;
       // Tiled slopes; the first edge of each runs along the eaves so the tiles lie in rows
       add(LOOK.poly([[x0, -drop + lift, z1], [x1, -drop + lift, z1], [ridge1, rise + lift, 0], [ridge0, rise + lift, 0]], M.roof, T));
       add(LOOK.poly([[x1, -drop + lift, z0], [x0, -drop + lift, z0], [ridge0, rise + lift, 0], [ridge1, rise + lift, 0]], M.roof, T));
       if (set.roof === 'hip') {
-        add(LOOK.poly([[x1, -drop + lift, z1], [x1, -drop + lift, z0], [r, rise + lift, 0]], M.roof, T));
-        add(LOOK.poly([[x0, -drop + lift, z0], [x0, -drop + lift, z1], [-r, rise + lift, 0]], M.roof, T));
-        for (const [ax, az] of [[x1, z1], [x1, z0], [x0, z1], [x0, z0]]) rg.add(LOOK.bar([ax, -drop + lift + 0.04, az], [Math.sign(ax) * r, rise + lift + 0.05, 0], 0.06, M.roof));
+        if (!shared(1)) add(LOOK.poly([[x1, -drop + lift, z1], [x1, -drop + lift, z0], [r, rise + lift, 0]], M.roof, T));
+        if (!shared(-1)) add(LOOK.poly([[x0, -drop + lift, z0], [x0, -drop + lift, z1], [-r, rise + lift, 0]], M.roof, T));
+        for (const [ax, az] of [[x1, z1], [x1, z0], [x0, z1], [x0, z0]]) if (!shared(Math.sign(ax))) rg.add(LOOK.bar([ax, -drop + lift + 0.04, az], [Math.sign(ax) * r, rise + lift + 0.05, 0], 0.06, M.roof));
+        // at a shared end the roof stops on the party wall: brick closes it where the neighbour's roof does not go on
+        for (const sd of [-1, 1]) if (shared(sd)) add(LOOK.poly([[sd * L / 2, 0, -sd * S / 2], [sd * L / 2, 0, sd * S / 2], [sd * L / 2, rise, 0]], M.wall, M.tx.wallSize));
       } else {
         // the gable ends in brick, with white verge boards along the slopes
         const g0 = Math.max(0, opts.gableFrom || 0);
@@ -1425,6 +1432,22 @@ class House3D {
     // where the owner put them along the roof, else in the middle or beside a dormer or the chimney on that slope. Each
     // one lights up with the room under it. The panels keep clear of them, as of a dormer.
     const skylights = [];
+    // One roof window lying in the slope whose eaves are at ze, at wx along the roof, a share a of the way up
+    const roofWindow = (ze, wx, ww, wh, a) => {
+      const normal = new THREE.Vector3(0, S / 2 + ov, Math.sign(ze) * (rise + drop)).normalize();
+      const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal);
+      const wz = ze * (1 - a); const wy = -drop + lift + (rise + drop) * a;
+      const frame = LOOK.box(ww + 0.1, wh + 0.1, 0.07, M.frame, 0, 0, 0);
+      frame.position.set(wx, wy, wz).addScaledVector(normal, 0.02);
+      frame.quaternion.copy(q);
+      add(frame);
+      const win = new THREE.Mesh(new THREE.PlaneGeometry(ww, wh), shining(M.glass(), wx, wz * 0.85));
+      win.position.set(wx, wy, wz).addScaledVector(normal, 0.075);
+      win.quaternion.copy(q);
+      win.userData.pick = pick;
+      rg.add(win);
+      return [frame, win];
+    };
     if (set.roof !== 'flat' && set.roofWindows > 0) {
       const raised = set.dormer && set.roof === 'gable' && set.dormerSize === 'ridge' ? this.dormerSide(turned, set.dormerAt === 'front') : null;
       const fronts = set.roofWindowsAt === 'both' ? [false, true] : [set.roofWindowsAt === 'front'];
@@ -1441,26 +1464,61 @@ class House3D {
         if (c0 == null) continue;
         const c = Math.max(-reach + span / 2, Math.min(reach - span / 2, c0));
         if (span > 2 * reach) continue;
-        const ze = front ? z1 : z0; const a = 0.33; // the eaves edge of this slope, and how far up the windows are
-        const normal = new THREE.Vector3(0, S / 2 + ov, Math.sign(ze) * (rise + drop)).normalize();
-        const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), normal);
+        const ze = front ? z1 : z0; // the eaves edge of this slope
         const meshes = [];
-        for (let i = 0; i < n; i++) {
-          const wx = c - span / 2 + ww / 2 + i * step;
-          const wz = ze * (1 - a); const wy = -drop + lift + (rise + drop) * a;
-          const frame = LOOK.box(ww + 0.1, wh + 0.1, 0.07, M.frame, 0, 0, 0);
-          frame.position.set(wx, wy, wz).addScaledVector(normal, 0.02);
-          frame.quaternion.copy(q);
-          add(frame);
-          const win = new THREE.Mesh(new THREE.PlaneGeometry(ww, wh), shining(M.glass(), wx, wz * 0.85));
-          win.position.set(wx, wy, wz).addScaledVector(normal, 0.075);
-          win.quaternion.copy(q);
-          win.userData.pick = pick;
-          rg.add(win);
-          meshes.push(frame, win);
-        }
+        for (let i = 0; i < n; i++) meshes.push(...roofWindow(ze, c - span / 2 + ww / 2 + i * step, ww, wh, 0.33));
         skylights.push({ side, x0: c - span / 2, x1: c + span / 2, meshes });
       }
+    }
+    // The windows drawn on the storey under the roof, where they were drawn (for the house itself, not a neighbour): under
+    // a slope a roof window of their size, or a dormer when the window is one; in a gable end a window in the gable
+    for (const o of live && set.roof !== 'flat' ? shape.roofWindows || [] : []) {
+      // into the frame of the roof, which is turned a quarter when the ridge runs front to back
+      const lx = turned ? -o.dz : o.dx; const lz = turned ? o.dx : o.dz;
+      const slope = (turned ? { right: 1, left: -1 } : { front: 1, back: -1 })[o.side];
+      if (!slope) {
+        const end = (turned ? { front: -1, back: 1 } : { left: -1, right: 1 })[o.side];
+        if (set.roof !== 'gable' || !end) continue;
+        // under the slopes of the gable: lowered until it fits
+        const under = rise * (1 - Math.min(1, Math.abs(lz) / (S / 2))) - 0.2;
+        const h = Math.min(o.h, under - 0.1);
+        if (h < 0.3) continue;
+        const y = Math.min(o.sill + o.h / 2, under - h / 2);
+        const z = Math.max(-S / 2 + o.w / 2 + 0.2, Math.min(S / 2 - o.w / 2 - 0.2, lz));
+        const glass = shining(M.glass(), end * (L / 2 - 0.8), z);
+        const win = LOOK.windowPart(Math.min(o.w, S - 0.6), h, { frame: M.frame, glass, sill: M.sill, reveal: M.reveal });
+        win.group.position.set(end * (L / 2 + 0.005), y, z);
+        win.group.rotation.y = end > 0 ? Math.PI / 2 : -Math.PI / 2;
+        rg.add(win.group);
+        continue;
+      }
+      const front = slope > 0;
+      const side = this.dormerSide(turned, front);
+      if (o.dormer && set.roof === 'gable') {
+        // A dormer around the window: as a normal dormer, as wide as the window and a bit
+        const tan = Math.tan(pitch);
+        const mA = ovA ? 0.3 : 0; const mB = ovB ? 0.3 : 0;
+        const dw = Math.min(L - mA - mB, o.w + 0.5);
+        const zf = -S / 2 + 0.6; const yf = 0.6 * tan + lift;
+        const dh = Math.min(1.5, Math.max(o.h, 0.9), (rise - yf) * 0.75);
+        const zr = (yf + dh - rise - lift) / tan;
+        if (zr <= zf + 0.3) continue;
+        const mz = (z) => (front ? -z : z);
+        const dx = Math.max(-L / 2 + mA + dw / 2, Math.min(L / 2 - mB - dw / 2, lx));
+        add(LOOK.box(dw, yf + dh, zr - zf, M.trim, dx, 0, mz((zf + zr) / 2)));
+        dormers.push({ side, x0: dx - dw / 2, x1: dx + dw / 2, front, top: yf + dh + 0.14, z: mz((zf + zr) / 2) });
+        const glass = shining(M.glass(), dx, mz(zf + 0.8));
+        const win = LOOK.windowPart(Math.min(o.w, dw - 0.3), dh * 0.75, { frame: M.frame, glass, sill: M.sill, reveal: M.reveal });
+        win.group.position.set(dx, yf + dh * 0.5, mz(zf - 0.005)); win.group.rotation.y = front ? 0 : Math.PI;
+        rg.add(win.group);
+        rg.add(LOOK.box(dw + 0.25, 0.14, zr - zf + 0.25, new THREE.MeshStandardMaterial({ color: '#3a3d42', roughness: 0.6 }), dx, yf + dh, mz((zf + zr) / 2)));
+        continue;
+      }
+      // a roof window, kept on the roof (a hip roof is narrower higher up)
+      const reach = (set.roof === 'hip' ? Math.max(0, L / 2 - S / 2) + S / 4 : L / 2) - 0.2;
+      const ww = Math.min(o.w, 2 * reach); const wh = Math.min(o.h, 1.6);
+      const wx = Math.max(-reach + ww / 2, Math.min(reach - ww / 2, lx));
+      skylights.push({ side, x0: wx - ww / 2, x1: wx + ww / 2, meshes: roofWindow(front ? z1 : z0, wx, ww, wh, 0.33) });
     }
     this.roofGroup = rg;
     this.roofInfo = { L, S, rise, pitch, turned, ov, lift, dormer: dormers[0] || null, dormers, skylights, chimney: chimneyBox };
@@ -1617,21 +1675,27 @@ class House3D {
     for (const [side, k] of spots) {
       const sign = side === 'left' ? -1 : 1;
       const g = new THREE.Group();
+      // Whether another house stands against an end of this one (-1 left, 1 right in its own frame, before a mirror):
+      // the house itself, and in a corner row the next neighbour
+      const mirrored = set.neighbourMirror && k % 2 === 1;
+      const joined = (sd) => { const world = mirrored ? -sd : sd; return world === -sign || (world === sign && k < (set.type === 'corner' ? 2 : 1)); };
       g.add(LOOK.box(nW, top, nD, wall, 0, 0, 0));
-      if (set.neighbourMirror) this.neighbourDetails(g, t, rs ? Object.assign({}, set, { pitch: rs.pitch }) : set, shape, nW, nD, nRoof, top);
+      if (set.neighbourMirror) this.neighbourDetails(g, t, rs ? Object.assign({}, set, { pitch: rs.pitch }) : set, shape, nW, nD, nRoof, top, joined);
       else if (nRoof !== 'flat') {
         const turned = set.ridge === 'depth';
         const L = turned ? nD : nW; const S = turned ? nW : nD;
         const rise = (S / 2) * Math.tan(THREE.MathUtils.degToRad(set.pitch));
-        // With a hip roof the ridge is shorter
+        // With a hip roof the ridge is shorter, except at an end where it goes on into the next house's roof (one hip roof)
         const r = nRoof === 'hip' ? Math.max(0, L / 2 - S / 2) : L / 2;
+        const hipAt = (sd) => nRoof === 'hip' && !(set.sharedRoof && !turned && joined(sd));
+        const rA = hipAt(-1) ? -r : -L / 2; const rB = hipAt(1) ? r : L / 2;
         const roof = new THREE.Group();
         const faces = [
-          [[[-L / 2, 0, S / 2], [L / 2, 0, S / 2], [r, rise, 0], [-r, rise, 0]], material],
-          [[[L / 2, 0, -S / 2], [-L / 2, 0, -S / 2], [-r, rise, 0], [r, rise, 0]], material],
+          [[[-L / 2, 0, S / 2], [L / 2, 0, S / 2], [rB, rise, 0], [rA, rise, 0]], material],
+          [[[L / 2, 0, -S / 2], [-L / 2, 0, -S / 2], [rA, rise, 0], [rB, rise, 0]], material],
           // the ends: tiles on a hip roof, brick on a gable
-          [[[-L / 2, 0, -S / 2], [-L / 2, 0, S / 2], [-r, rise, 0]], nRoof === 'hip' ? material : gable],
-          [[[L / 2, 0, S / 2], [L / 2, 0, -S / 2], [r, rise, 0]], nRoof === 'hip' ? material : gable],
+          [[[-L / 2, 0, -S / 2], [-L / 2, 0, S / 2], [rA, rise, 0]], hipAt(-1) ? material : gable],
+          [[[L / 2, 0, S / 2], [L / 2, 0, -S / 2], [rB, rise, 0]], hipAt(1) ? material : gable],
         ];
         for (const [pts, m] of faces) roof.add(LOOK.poly(pts, m, m === gable ? this.M.tx.wallSize : LOOK.TILE_SIZE));
         roof.position.y = top;
@@ -1649,7 +1713,7 @@ class House3D {
 
   // What makes a neighbour look like the house: its front door, rows of windows at the front and the back, and its roof
   // with a chimney and a dormer. Built as the house is, in the frame of the neighbour; the neighbour may be mirrored after.
-  neighbourDetails(g, t, set, shape, nW, nD, nRoof, top) {
+  neighbourDetails(g, t, set, shape, nW, nD, nRoof, top, joined) {
     const M = this.M;
     const mats = { frame: M.frame, glass: M.glass(), sill: M.sill, reveal: M.reveal };
     const doorX = Math.max(-nW / 2 + 0.8, Math.min(nW / 2 - 0.8, this.entry ? this.entry.x : 0));
@@ -1676,7 +1740,7 @@ class House3D {
     });
     // buildRoof sets the roof of the house itself as a side effect: put those back
     const keep = [this.roofGroup, this.roofInfo, this.roofFrame];
-    this.buildRoof(t, Object.assign({}, set, { roof: nRoof }), shape, nW, nD, g, top, false);
+    this.buildRoof(t, Object.assign({}, set, { roof: nRoof }), shape, nW, nD, g, top, false, { joined });
     [this.roofGroup, this.roofInfo, this.roofFrame] = keep;
   }
 

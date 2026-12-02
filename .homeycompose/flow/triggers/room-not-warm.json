@@ -1,0 +1,51 @@
+{
+  "title": {
+    "en": "A room does not get warm",
+    "nl": "Een kamer wordt niet warm"
+  },
+  "hint": {
+    "en": "Needs a thermostat or radiator valve with a temperature and setpoint in Homey. Fires once per warm-up when a room is still at least 0.5 °C below its setpoint after the hours from the app settings (Rooms warming up).",
+    "nl": "Werkt met een thermostaat of radiatorkraan met een temperatuur en ingestelde temperatuur in Homey. Gaat één keer per keer opwarmen af als een kamer na het aantal uur uit de app-instellingen (Kamers opwarmen) nog minstens 0,5 °C onder de ingestelde temperatuur is."
+  },
+  "tokens": [
+    {
+      "name": "room",
+      "type": "string",
+      "title": {
+        "en": "Room",
+        "nl": "Kamer"
+      },
+      "example": {
+        "en": "Living room",
+        "nl": "Woonkamer"
+      }
+    },
+    {
+      "name": "temperature",
+      "type": "number",
+      "title": {
+        "en": "Temperature (°C)",
+        "nl": "Temperatuur (°C)"
+      },
+      "example": 19.4
+    },
+    {
+      "name": "target",
+      "type": "number",
+      "title": {
+        "en": "Setpoint (°C)",
+        "nl": "Ingesteld (°C)"
+      },
+      "example": 21
+    },
+    {
+      "name": "hours",
+      "type": "number",
+      "title": {
+        "en": "Hours since it asked for heat",
+        "nl": "Uren sinds de warmtevraag"
+      },
+      "example": 2
+    }
+  ]
+}

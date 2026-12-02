@@ -382,7 +382,8 @@ class FloorplanApp extends Homey.App {
     const seen = new Map();
     for (const p of this.plans.list()) {
       const vacuums = (p.levels || []).flatMap((l) => (l.rooms || []).map((r) => r.vacuum).filter(Boolean));
-      for (const a of (p.actions || []).concat(vacuums)) if (a && !seen.has(`${a.kind}:${a.id}`)) seen.set(`${a.kind}:${a.id}`, { name: a.name || '', id: `${a.kind}:${a.id}`, description: p.name });
+      // (a lamp button switches its lamps on the page itself: no Flow card)
+      for (const a of (p.actions || []).concat(vacuums)) if (a && a.kind !== 'lights' && !seen.has(`${a.kind}:${a.id}`)) seen.set(`${a.kind}:${a.id}`, { name: a.name || '', id: `${a.kind}:${a.id}`, description: p.name });
     }
     return [...seen.values()];
   }

@@ -1,7 +1,7 @@
 {
   "_comment": "This file is generated. Please edit .homeycompose/app.json instead.",
   "id": "com.drpeppers.floorplandashboard",
-  "version": "0.2.32",
+  "version": "0.2.33",
   "compatibility": ">=12.3.0",
   "sdk": 3,
   "platforms": [
@@ -134,6 +134,58 @@
       },
       {
         "title": {
+          "en": "Condensation risk in a room",
+          "nl": "Kans op condens in een kamer"
+        },
+        "hint": {
+          "en": "Needs a device with a humidity sensor in that room. Fires once when the dew point of the room comes near the estimated temperature of the window glass (type of glass from the app settings, outdoor temperature from a sensor or the weather); again only after it has dropped well below.",
+          "nl": "Werkt met een apparaat met een vochtsensor in die kamer. Gaat één keer af als het dauwpunt in de kamer bij de geschatte temperatuur van het glas komt (soort glas uit de app-instellingen, buitentemperatuur van een sensor of het weer); opnieuw pas als het dauwpunt eerst duidelijk lager is."
+        },
+        "tokens": [
+          {
+            "name": "room",
+            "type": "string",
+            "title": {
+              "en": "Room",
+              "nl": "Kamer"
+            },
+            "example": {
+              "en": "Bathroom",
+              "nl": "Badkamer"
+            }
+          },
+          {
+            "name": "humidity",
+            "type": "number",
+            "title": {
+              "en": "Humidity (%)",
+              "nl": "Luchtvochtigheid (%)"
+            },
+            "example": 68
+          },
+          {
+            "name": "dew_point",
+            "type": "number",
+            "title": {
+              "en": "Dew point (°C)",
+              "nl": "Dauwpunt (°C)"
+            },
+            "example": 14.2
+          },
+          {
+            "name": "glass_temperature",
+            "type": "number",
+            "title": {
+              "en": "Glass temperature (°C)",
+              "nl": "Temperatuur glas (°C)"
+            },
+            "example": 13.1
+          }
+        ],
+        "id": "condensation-risk"
+      },
+      {
+        "title": {
           "en": "There is power to spare",
           "nl": "Er is stroom over"
         },
@@ -153,6 +205,110 @@
           }
         ],
         "id": "energy-surplus"
+      },
+      {
+        "title": {
+          "en": "Humidity in a room above the limit",
+          "nl": "Luchtvochtigheid in een kamer boven de grens"
+        },
+        "hint": {
+          "en": "Needs a device with a humidity sensor in that room. Fires once each time a room goes above the humidity limit from the app settings (Humidity and condensation); again only after the humidity has dropped 5% below the limit.",
+          "nl": "Werkt met een apparaat met een vochtsensor in die kamer. Gaat één keer af elke keer dat een kamer boven de grens uit de app-instellingen (Vocht en condens) komt; opnieuw pas als de vochtigheid eerst 5% onder de grens is gezakt."
+        },
+        "tokens": [
+          {
+            "name": "room",
+            "type": "string",
+            "title": {
+              "en": "Room",
+              "nl": "Kamer"
+            },
+            "example": {
+              "en": "Bathroom",
+              "nl": "Badkamer"
+            }
+          },
+          {
+            "name": "humidity",
+            "type": "number",
+            "title": {
+              "en": "Humidity (%)",
+              "nl": "Luchtvochtigheid (%)"
+            },
+            "example": 74
+          },
+          {
+            "name": "temperature",
+            "type": "number",
+            "title": {
+              "en": "Temperature (°C)",
+              "nl": "Temperatuur (°C)"
+            },
+            "example": 21.5
+          },
+          {
+            "name": "limit",
+            "type": "number",
+            "title": {
+              "en": "Limit (%)",
+              "nl": "Grens (%)"
+            },
+            "example": 70
+          }
+        ],
+        "id": "humidity-high"
+      },
+      {
+        "title": {
+          "en": "A room does not get warm",
+          "nl": "Een kamer wordt niet warm"
+        },
+        "hint": {
+          "en": "Needs a thermostat or radiator valve with a temperature and setpoint in Homey. Fires once per warm-up when a room is still at least 0.5 °C below its setpoint after the hours from the app settings (Rooms warming up).",
+          "nl": "Werkt met een thermostaat of radiatorkraan met een temperatuur en ingestelde temperatuur in Homey. Gaat één keer per keer opwarmen af als een kamer na het aantal uur uit de app-instellingen (Kamers opwarmen) nog minstens 0,5 °C onder de ingestelde temperatuur is."
+        },
+        "tokens": [
+          {
+            "name": "room",
+            "type": "string",
+            "title": {
+              "en": "Room",
+              "nl": "Kamer"
+            },
+            "example": {
+              "en": "Living room",
+              "nl": "Woonkamer"
+            }
+          },
+          {
+            "name": "temperature",
+            "type": "number",
+            "title": {
+              "en": "Temperature (°C)",
+              "nl": "Temperatuur (°C)"
+            },
+            "example": 19.4
+          },
+          {
+            "name": "target",
+            "type": "number",
+            "title": {
+              "en": "Setpoint (°C)",
+              "nl": "Ingesteld (°C)"
+            },
+            "example": 21
+          },
+          {
+            "name": "hours",
+            "type": "number",
+            "title": {
+              "en": "Hours since it asked for heat",
+              "nl": "Uren sinds de warmtevraag"
+            },
+            "example": 2
+          }
+        ],
+        "id": "room-not-warm"
       }
     ],
     "actions": [

@@ -408,6 +408,15 @@ h2 { font-size: 17px; font-weight: 600; }
 .gauge .state { font-size: 12px; font-weight: 700; text-anchor: middle; text-transform: uppercase; letter-spacing: 0.06em; }
 
 .boiler-facts { flex: 1; min-width: 0; }
+.appliance + .appliance { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line, rgba(128, 128, 128, 0.25)); }
+.appliance-head { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 2px 12px; margin-bottom: 4px; }
+.appliance-head span { color: var(--muted); }
+.appliance-head span.replace { color: var(--accent); font-weight: 600; }
+/* A model from the list: its role, name (to the EU label) and what it costs and saves below */
+.facts li.appliance-model { flex-wrap: wrap; column-gap: 12px; row-gap: 2px; }
+.appliance-model a { font-weight: 600; text-align: right; overflow-wrap: anywhere; }
+.appliance-model small { flex-basis: 100%; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.appliance .facts strong span { color: inherit; }
 .big-fact { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 8px; margin-bottom: 8px; }
 .big-number { font-size: 44px; font-weight: 700; letter-spacing: -0.03em; line-height: 1; }
 /* Numbers that change while you look keep their width, so they do not jump with every update */
@@ -536,6 +545,8 @@ h2 { font-size: 17px; font-weight: 600; }
 .grid.rows .fill > .empty { position: absolute; inset: 0; display: grid; place-items: center; padding: 0; }
 
 .note { margin: 10px 0 0; font-size: 12px; color: var(--muted); }
+.facts .sub-head { margin-top: 6px; font-weight: 600; }
+button.link { background: none; border: 0; color: var(--accent); padding: 6px 0 0; font: inherit; font-size: 12px; cursor: pointer; }
 
 /* Warnings */
 .alerts { list-style: none; margin: 0; padding: 0; }
@@ -583,6 +594,32 @@ h2 { font-size: 17px; font-weight: 600; }
 .consumer-row { display: flex; justify-content: space-between; gap: 10px; margin-bottom: 6px; font-size: 14px; }
 .consumer-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .consumer-row strong { white-space: nowrap; }
+
+/* Rooms: humidity and warming up. A tap on a row chooses the room of the chart below it. */
+
+.rooms { list-style: none; margin: 0 0 10px; padding: 0; }
+.room { padding: 8px 6px; margin: 0 -6px; border-top: 1px solid var(--line); cursor: pointer; }
+.room:first-child { border-top: 0; }
+.room:hover { background: color-mix(in srgb, var(--text) 4%, transparent); }
+.room.selected { background: color-mix(in srgb, var(--accent) 10%, transparent); border-top-color: transparent; border-radius: 8px; }
+.room.selected + .room { border-top-color: transparent; }
+.room:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.room-row { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 14px; }
+.room-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.room-values { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.room-notes { margin-top: 3px; font-size: 12px; color: var(--muted); line-height: 1.45; }
+.room-notes .warn { font-style: normal; color: var(--warm); font-weight: 600; }
+.level { font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 999px; background: var(--track); color: var(--muted); align-self: center; }
+.level-wet { background: color-mix(in srgb, var(--hot) 16%, transparent); color: var(--hot); }
+.level-edge, .level-high { background: color-mix(in srgb, var(--warm) 18%, transparent); color: var(--warm); }
+.level-ok { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
+.room-chart-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin: 4px 0 6px; font-size: 14px; }
+.room-readout { min-height: 40px; margin: 0 0 6px; }
+.room-readout .power-values { font-size: 15px; gap: 2px 12px; }
+.room-readout .power-when { font-size: 12px; }
+.legend-line, .legend .legend-line { display: inline-block; width: 14px; height: 0; border-radius: 0; margin-right: 5px; vertical-align: 3px; }
+.grid.rows .room-chart-head, .grid.rows .room-readout, .grid.rows .rooms { flex: none; }
+#climate-legend, #heatup-legend { margin-top: 6px; }
 
 .tooltip {
   position: fixed;

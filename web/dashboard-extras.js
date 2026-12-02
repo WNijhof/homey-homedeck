@@ -78,6 +78,24 @@
     return (plan && plan.actions) || [];
   }
 
+  // The lamps a lamp button switches: those placed on its level, or on the whole plan ('all')
+  function buttonLamps(a) {
+    var plan = st().plan;
+    var ids = {};
+    ((plan && plan.levels) || []).forEach(function (l) {
+      if (a.id !== 'all' && l.id !== a.id) return;
+      (l.items || []).forEach(function (it) { if (it.kind === 'device' && it.deviceId) ids[it.deviceId] = true; });
+    });
+    return devices().filter(function (d) { return ids[d.id] && 'onoff' in d.caps && (core.deviceKind(d) === 'light' || LAMP_NAME.test(d.name)); });
+  }
+
+  // Its name follows the level when that is renamed
+  function buttonName(a) {
+    if (a.kind !== 'lights' || a.id === 'all') return a.name;
+    var level = ((st().plan && st().plan.levels) || []).filter(function (l) { return l.id === a.id; })[0];
+    return level ? '' + level.name : a.name;
+  }
+
   function renderStrip() {
     var strip = $('strip');
     var items = attention();
@@ -87,6 +105,11 @@
       return '<button type="button" class="fp-chip ' + (i.cls || '') + '"' + (i.list ? ' data-x="list" data-list="' + i.list + '"' : i.energy ? ' data-x="energy"' : i.x ? ' data-sheet="' + i.x + '"' : '') + '>' + i.icon + ' ' + esc(i.text) + '</button>';
     }).join(''));
     fill('actions', buttons.map(function (a, n) {
+      if (a.kind === 'lights') {
+        var lamps = buttonLamps(a);
+        var on = lamps.filter(core.isOn).length;
+        return '<button type="button" class="fp-chip action' + (on ? ' on' : '') + '" data-x="lights" data-n="' + n + '"' + (lamps.length ? '' : ' disabled') + '>💡 ' + esc(buttonName(a)) + (on ? ' · ' + on + '/' + lamps.length : '') + '</button>';
+      }
       return '<button type="button" class="fp-chip action" data-x="run" data-n="' + n + '">' + (a.kind === 'mood' ? '🎨' : '▶') + ' ' + esc(a.name) + '</button>';
     }).join('') + window.FpPanels.buttons().map(function (b) {
       return '<button type="button" class="fp-chip action" data-sheet="' + b[0] + '">' + b[1] + ' ' + esc(b[2]) + '</button>';
@@ -304,6 +327,14 @@
       armed = false;
       devices().filter(isLightOn).filter(function (d) { return kept().indexOf(d.id) < 0; }).forEach(function (d) { send(d.id, 'onoff', false).catch(function () {}); });
       $('sheet').hidden = true;
+    }
+    // A lamp button: all its lamps on, or all off when one of them is on
+    if (b.dataset.x === 'lights') {
+      var lb = actions()[Number(b.dataset.n)];
+      if (!lb) return;
+      var lamps = buttonLamps(lb);
+      var value = !lamps.some(core.isOn);
+      lamps.forEach(function (d) { send(d.id, 'onoff', value).catch(function () {}); });
     }
     if (b.dataset.x === 'run') {
       var a = actions()[Number(b.dataset.n)];

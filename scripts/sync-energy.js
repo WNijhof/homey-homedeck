@@ -17,15 +17,24 @@ const repo = path.resolve(process.argv[2] || path.join(root, '..', 'energy dashb
 const homeyApp = path.join(repo, 'homey-app');
 const target = path.join(root, 'lib', 'energy');
 const webTarget = path.join(root, 'web', 'energy');
-const FILES = ['energy.js', 'tariffs.js', 'prices.js', 'weather.js', 'peak.js', 'forecast.js', 'alerts.js', 'co2.js', 'tapcheck.js', 'historylog.js'];
-const WEB_FILES = ['dashboard.js', 'dashboard.css', 'i18n.js', 'screen.js', 'index.html', 'settings-web.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'kofi.png'];
+const FILES = ['energy.js', 'tariffs.js', 'prices.js', 'weather.js', 'peak.js', 'forecast.js', 'alerts.js', 'co2.js', 'tapcheck.js', 'historylog.js',
+  'appliances.js', 'climate.js', 'heatup.js', 'roomwatch.js', 'manual.js'];
+const DATA_FILES = ['appliance-models.json']; // read by appliances.js, copied as they are
+const WEB_FILES = ['handleiding.md', 'dashboard.js', 'dashboard.css', 'i18n.js', 'screen.js', 'index.html', 'settings-web.js', 'manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'kofi.png'];
 const SETTINGS_FILES = ['index.html', 'settings.css', 'settings.js', 'kofi.png'];
 const FLOW_CARDS = ['shower-start.json', 'shower-stop.json', 'tapwater-source.json']; // HomeDeck has cards of its own beside these
+const FLOW_TRIGGERS = ['condensation-risk.json', 'humidity-high.json', 'room-not-warm.json'];
 
 if (!fs.existsSync(path.join(repo, 'lib', 'energy.js')) || !fs.existsSync(path.join(homeyApp, 'app.js'))) {
   console.error(`Energy Dashboard not found at ${repo}; give its repo folder as the first argument.`);
   process.exit(1);
 }
+
+// The Energy repo may be checked out with Windows line endings (core.autocrlf): the copies get plain ones, so the
+// changes below match
+const read = (file) => fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n');
+const isText = (name) => /\.(js|css|html|json|md|svg|webmanifest)$/.test(name);
+const copy = (from, to) => (isText(from) ? fs.writeFileSync(to, read(from)) : fs.copyFileSync(from, to));
 
 // [text or pattern, replacement]; every one must match
 function edit(name, code, changes) {
@@ -44,11 +53,12 @@ fs.mkdirSync(target, { recursive: true });
 for (const name of FILES) {
   // HomeDeck reads the power of a device the way this code does
   const extra = name === 'energy.js' ? '\nObject.assign(module.exports, { powerCapability, batteryPowerCapabilities, invertedPower });\n' : '';
-  fs.writeFileSync(path.join(target, name), banner(`lib/${name}`) + fs.readFileSync(path.join(repo, 'lib', name), 'utf8') + extra);
+  fs.writeFileSync(path.join(target, name), banner(`lib/${name}`) + read(path.join(repo, 'lib', name)) + extra);
 }
+for (const name of DATA_FILES) copy(path.join(repo, 'lib', name), path.join(target, name));
 
 // The app: a plain class that lib/EnergyEngine.js extends and starts inside HomeDeck
-const appCode = edit('app.js', fs.readFileSync(path.join(homeyApp, 'app.js'), 'utf8'), [
+const appCode = edit('app.js', read(path.join(homeyApp, 'app.js')), [
   ["const Homey = require('homey');\n", ''],
   ["const { HomeyAPI } = require('homey-api');\n", ''],
   ["const { WebServer } = require('./lib/webserver');", "const { EnergyServer: WebServer } = require('../EnergyServer');"],
@@ -59,7 +69,7 @@ const appCode = edit('app.js', fs.readFileSync(path.join(homeyApp, 'app.js'), 'u
 fs.writeFileSync(path.join(target, 'app.js'), banner('homey-app/app.js') + appCode);
 
 // The routes of its web page, with its files in web/energy
-const serverCode = edit('webserver.js', fs.readFileSync(path.join(homeyApp, 'lib', 'webserver.js'), 'utf8'), [
+const serverCode = edit('webserver.js', read(path.join(homeyApp, 'lib', 'webserver.js')), [
   ["path.join(__dirname, '..', 'web')", "path.join(__dirname, '..', '..', 'web', 'energy')"],
   ["path.join(__dirname, '..', 'settings')", "path.join(__dirname, '..', '..', 'web', 'energy', 'settings')"],
   ["path.join(__dirname, '..', 'locales')", "path.join(__dirname, '..', '..', 'web', 'energy', 'locales')"],
@@ -84,19 +94,22 @@ const WEB_EDITS = {
 };
 for (const name of WEB_FILES) {
   const from = path.join(homeyApp, 'web', name);
-  if (WEB_EDITS[name]) fs.writeFileSync(path.join(webTarget, name), edit(name, fs.readFileSync(from, 'utf8'), WEB_EDITS[name]));
-  else fs.copyFileSync(from, path.join(webTarget, name));
+  if (WEB_EDITS[name]) fs.writeFileSync(path.join(webTarget, name), edit(name, read(from), WEB_EDITS[name]));
+  else copy(from, path.join(webTarget, name));
 }
-for (const name of SETTINGS_FILES) fs.copyFileSync(path.join(homeyApp, 'settings', name), path.join(webTarget, 'settings', name));
-for (const name of ['en.json', 'nl.json']) fs.copyFileSync(path.join(homeyApp, 'locales', name), path.join(webTarget, 'locales', name));
+for (const name of SETTINGS_FILES) copy(path.join(homeyApp, 'settings', name), path.join(webTarget, 'settings', name));
+for (const name of ['en.json', 'nl.json']) copy(path.join(homeyApp, 'locales', name), path.join(webTarget, 'locales', name));
 
 // The Flow cards its logic listens to
 const flowTarget = path.join(root, '.homeycompose', 'flow', 'actions');
 fs.mkdirSync(flowTarget, { recursive: true });
-for (const name of FLOW_CARDS) fs.copyFileSync(path.join(homeyApp, '.homeycompose', 'flow', 'actions', name), path.join(flowTarget, name));
+for (const name of FLOW_CARDS) copy(path.join(homeyApp, '.homeycompose', 'flow', 'actions', name), path.join(flowTarget, name));
+// and the cards it starts Flows with (humidity and rooms warming up)
+const triggerTarget = path.join(root, '.homeycompose', 'flow', 'triggers');
+for (const name of FLOW_TRIGGERS) copy(path.join(homeyApp, '.homeycompose', 'flow', 'triggers', name), path.join(triggerTarget, name));
 
 // Its demo data, for the dev server and the demo site
-const demoCode = fs.readFileSync(path.join(repo, 'lib', 'demo.js'), 'utf8').replace(/require\('\.\/(\w+)'\)/g, "require('../lib/energy/$1')");
+const demoCode = read(path.join(repo, 'lib', 'demo.js')).replace(/require\('\.\/(\w+)'\)/g, "require('../lib/energy/$1')");
 fs.writeFileSync(path.join(root, 'test', 'energy-demo-data.js'), banner('lib/demo.js') + demoCode);
 
 console.log(`synced Energy Dashboard from ${repo}`);

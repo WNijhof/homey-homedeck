@@ -124,6 +124,17 @@
     </section>
   </template>
 
+  <template id="block-heatchart">
+    <section class="card">
+      <div class="card-head">
+        <h2>Warmtepomp en temperatuur</h2>
+        <div class="legend" id="heatchart-legend"></div>
+      </div>
+      <div class="power-summary" id="heatchart-summary"></div>
+      <div class="chart fill" id="heatchart-chart"></div>
+    </section>
+  </template>
+
   <template id="block-ev">
     <section class="card ev-card">
       <div class="card-head">
@@ -382,15 +393,18 @@
     <section class="card">
       <div class="card-head">
         <h2>Sluipverbruik</h2>
-        <span class="muted">vannacht</span>
+        <span class="muted">gisteren</span>
       </div>
-      <p class="block-empty" id="baseload-empty" hidden>Nog niet bekend. Dit wordt berekend uit het verbruik van afgelopen nacht.</p>
+      <p class="block-empty" id="baseload-empty" hidden>Nog niet bekend. Dit wordt berekend uit het verbruik van gisteren.</p>
       <div class="center" data-baseload>
         <div class="big-fact">
           <span class="big-number" id="baseload-watts">–</span>
           <span class="big-unit">altijd aan</span>
         </div>
         <ul class="facts" id="baseload-facts"></ul>
+        <p class="note" id="baseload-devices-title" hidden>Aan op de stilste momenten</p>
+        <ul class="facts" id="baseload-devices"></ul>
+        <button type="button" class="link" id="baseload-more" hidden>Meer</button>
       </div>
     </section>
   </template>
@@ -476,6 +490,20 @@
     </section>
   </template>
 
+  <template id="block-appliances">
+    <section class="card">
+      <div class="card-head">
+        <h2>Apparaat vervangen?</h2>
+        <span class="muted" id="appliances-price"></span>
+      </div>
+      <p class="block-empty" id="appliances-empty" hidden></p>
+      <div data-appliances>
+        <div id="appliances-list"></div>
+        <p class="note" id="appliances-note"></p>
+      </div>
+    </section>
+  </template>
+
   <template id="block-heatmap">
     <section class="card">
       <div class="card-head">
@@ -489,6 +517,50 @@
       <p class="block-empty" id="heatmap-empty" hidden></p>
       <div class="chart fill" id="heatmap-chart" data-height="260" data-heatmap></div>
       <p class="note" id="heatmap-note" data-heatmap></p>
+    </section>
+  </template>
+
+  <template id="block-climate">
+    <section class="card">
+      <div class="card-head">
+        <h2>Vocht en condens</h2>
+        <span class="muted" id="climate-outdoor"></span>
+      </div>
+      <p class="block-empty" id="climate-empty" hidden></p>
+      <ul class="rooms" id="climate-rooms" data-climate></ul>
+      <div class="room-chart-head" data-climate>
+        <strong id="climate-chart-name"></strong>
+        <nav class="segmented small" id="climate-period" aria-label="Periode">
+          <button type="button" data-period="day">24 uur</button>
+          <button type="button" data-period="week">7 dagen</button>
+          <button type="button" data-period="month">30 dagen</button>
+          <button type="button" data-period="year">Jaar</button>
+        </nav>
+      </div>
+      <div class="power-summary room-readout" id="climate-readout" data-climate></div>
+      <div class="chart fill" id="climate-chart" data-height="200" data-climate></div>
+      <div class="legend" id="climate-legend" data-climate></div>
+    </section>
+  </template>
+
+  <template id="block-heatup">
+    <section class="card">
+      <div class="card-head">
+        <h2>Kamers opwarmen</h2>
+        <span class="muted" id="heatup-sub"></span>
+      </div>
+      <p class="block-empty" id="heatup-empty" hidden></p>
+      <ul class="rooms" id="heatup-rooms" data-heatup></ul>
+      <div class="room-chart-head" data-heatup>
+        <strong id="heatup-chart-name"></strong>
+        <nav class="segmented small" id="heatup-period" aria-label="Periode">
+          <button type="button" data-period="day">24 uur</button>
+          <button type="button" data-period="week">7 dagen</button>
+        </nav>
+      </div>
+      <div class="power-summary room-readout" id="heatup-readout" data-heatup></div>
+      <div class="chart fill" id="heatup-chart" data-height="200" data-heatup></div>
+      <div class="legend" id="heatup-legend" data-heatup></div>
     </section>
   </template>
 

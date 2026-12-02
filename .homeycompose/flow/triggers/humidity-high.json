@@ -1,0 +1,51 @@
+{
+  "title": {
+    "en": "Humidity in a room above the limit",
+    "nl": "Luchtvochtigheid in een kamer boven de grens"
+  },
+  "hint": {
+    "en": "Needs a device with a humidity sensor in that room. Fires once each time a room goes above the humidity limit from the app settings (Humidity and condensation); again only after the humidity has dropped 5% below the limit.",
+    "nl": "Werkt met een apparaat met een vochtsensor in die kamer. Gaat één keer af elke keer dat een kamer boven de grens uit de app-instellingen (Vocht en condens) komt; opnieuw pas als de vochtigheid eerst 5% onder de grens is gezakt."
+  },
+  "tokens": [
+    {
+      "name": "room",
+      "type": "string",
+      "title": {
+        "en": "Room",
+        "nl": "Kamer"
+      },
+      "example": {
+        "en": "Bathroom",
+        "nl": "Badkamer"
+      }
+    },
+    {
+      "name": "humidity",
+      "type": "number",
+      "title": {
+        "en": "Humidity (%)",
+        "nl": "Luchtvochtigheid (%)"
+      },
+      "example": 74
+    },
+    {
+      "name": "temperature",
+      "type": "number",
+      "title": {
+        "en": "Temperature (°C)",
+        "nl": "Temperatuur (°C)"
+      },
+      "example": 21.5
+    },
+    {
+      "name": "limit",
+      "type": "number",
+      "title": {
+        "en": "Limit (%)",
+        "nl": "Grens (%)"
+      },
+      "example": 70
+    }
+  ]
+}

@@ -203,9 +203,53 @@ button.link {
 .group-devices { margin-top: 12px; }
 #group-extras .plane { padding: 8px 0; border-top: 1px solid rgba(128, 128, 128, 0.25); }
 #group-extras .plane:first-child { border-top: 0; }
+#appliances .plane { padding: 8px 0; border-top: 1px solid rgba(128, 128, 128, 0.25); }
+#appliances .plane:first-child { border-top: 0; }
+/* Humidity per room: each room set apart */
+#climate-rooms .plane { padding: 8px 0; border-top: 1px solid rgba(128, 128, 128, 0.25); }
+#climate-rooms .plane:first-child { border-top: 0; }
 /* A device on more groups: its choices under each other */
 .group-choice { display: flex; flex-direction: column; gap: 4px; width: 180px; max-width: 55%; }
 .group-choice select { width: 100%; max-width: none; }
+
+/* The settings in groups of cards, with a label above each group */
+.group-label {
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+  margin: 26px 4px 8px;
+  scroll-margin-top: 12px;
+}
+.group-label:first-child { margin-top: 8px; }
+.group-help { margin: -4px 4px 10px; }
+/* Parts of one card (the contracts, the fuse box) set apart by a line */
+.card > h3:first-of-type { margin-top: 14px; }
+.card > h3:not(:first-of-type) { margin-top: 20px; padding-top: 16px; border-top: 1px solid rgba(128, 128, 128, 0.25); }
+.jump { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; }
+.jump .chip {
+  font: inherit;
+  font-size: 13px;
+  border: 0;
+  border-radius: 999px;
+  padding: 5px 11px;
+  background: var(--track);
+  color: var(--accent);
+  cursor: pointer;
+}
+/* Save stays in view at the bottom while scrolling through the settings */
+.save-bar {
+  position: sticky;
+  bottom: 8px;
+  z-index: 2;
+  margin: 16px 0;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--card);
+  border: 1px solid rgba(128, 128, 128, 0.35);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.35);
+}
 
 /* On the dashboard's own web page (settings-web.js): not wider than reads well */
 body.web { max-width: 760px; margin-left: auto; margin-right: auto; }

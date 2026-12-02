@@ -485,7 +485,7 @@
     const history = state.history;
     const period = (PERIOD_LABELS[state.period] || "").toLowerCase();
     const facts = (heating.rooms || []).filter((r) => typeof r.temperature === "number").map((r) => "\n      <li><span>".concat(escapeHtml(r.name), "</span><strong>").concat(fmtTemp(r.temperature)).concat(typeof r.target === "number" ? ' <small class="muted">ingesteld '.concat(fmtTemp(r.target), "</small>") : "", "</strong></li>"));
-    facts.push(...heating.devices.map((d) => "\n      <li><span>".concat(escapeHtml(d.name), "</span><strong>").concat(formatPower(d.watts), "</strong></li>")));
+    facts.push(...heating.devices.map((d) => "\n      <li><span>".concat(escapeHtml(d.name), "</span><strong>").concat(typeof d.watts !== "number" && typeof d.temperature === "number" ? "".concat(fmtTemp(d.temperature)).concat(typeof d.target === "number" ? ' <small class="muted">ingesteld '.concat(fmtTemp(d.target), "</small>") : "") : formatPower(d.watts), "</strong></li>")));
     if ((_b = history == null ? void 0 : history.available) == null ? void 0 : _b.heating) {
       facts.push("<li><span>Stroom ".concat(period, "</span><strong>").concat(formatEnergy(history.totals.heating), " kWh</strong></li>"));
     }
@@ -914,13 +914,21 @@
   function renderBars(elId, rows, opts) {
     const el = $(elId);
     if (!el) return;
-    const { positive, negative = [], unit, digits = 2, bucket } = opts;
+    const { positive, negative = [], unit, digits = 2, bucket, minValue = 0, emptyText = "Nog geen gegevens voor deze periode" } = opts;
     charts.set(elId, () => renderBars(elId, rows, opts));
+    if (minValue > 0) {
+      const keys = [...positive, ...negative].map((x) => x.key);
+      rows = rows.map((r) => {
+        const out = { ...r };
+        for (const k of keys) if (Math.abs(out[k] || 0) < minValue) out[k] = 0;
+        return out;
+      });
+    }
     const sumOf = (row, series) => series.reduce((s, x) => s + (row[x.key] || 0), 0);
     const maxPos = Math.max(0, ...rows.map((r) => sumOf(r, positive)));
     const maxNeg = Math.max(0, ...rows.map((r) => sumOf(r, negative)));
     if (maxPos === 0 && maxNeg === 0) {
-      el.innerHTML = '<div class="empty">Nog geen gegevens voor deze periode</div>';
+      el.innerHTML = '<div class="empty">'.concat(emptyText, "</div>");
       return;
     }
     const width = el.clientWidth || 600;
@@ -936,7 +944,7 @@
     const band = plotW / rows.length;
     const barW = Math.max(2, Math.min(28, band * 0.64));
     const labelEvery = Math.ceil(rows.length * 26 / plotW);
-    const tickDigits = step < 0.1 ? 2 : step < 1 ? 1 : 0;
+    const tickDigits = step < 0.01 ? 3 : step < 0.1 ? 2 : step < 1 ? 1 : 0;
     let axis = "";
     for (let v = -bottom; v <= top + 1e-9; v += step) {
       const yPos = zeroY - v * scale;
@@ -1012,6 +1020,8 @@
       positive: [{ key: "gas", label: "Gas", color: css("--gas") }],
       unit: "m³",
       digits: 3,
+      minValue: 5e-4,
+      emptyText: "Geen gasverbruik in deze periode",
       bucket
     });
     const heatingChart = $("heating-chart");
@@ -1052,6 +1062,8 @@
         return css("--export");
       case "untracked":
         return css("--muted");
+      case "other":
+        return "#8e8e93";
       default:
         return DEVICE_COLORS[deviceIndex % DEVICE_COLORS.length];
     }
@@ -1133,7 +1145,7 @@
   }
   let sankeyShape = "";
   function renderSankey(data, live = false) {
-    var _a2;
+    var _a2, _b, _c;
     const el = $("sankey");
     if (!el) return;
     setText("sankey-period", live ? "nu · W" : "".concat(PERIOD_LABELS[state.period] || "", " · kWh"));
@@ -1179,7 +1191,11 @@
       const x1 = t.x;
       const xm = (x0 + x1) / 2;
       const color = s.kind === "home" ? t.color : s.color;
-      const title = "".concat(s.label, " → ").concat(t.label, ": ").concat(format(l.value));
+      const tr = (text) => {
+        var _a3, _b2;
+        return (_b2 = (_a3 = window.EnergyI18n) == null ? void 0 : _a3.translate(text)) != null ? _b2 : text;
+      };
+      const title = "".concat(tr(s.label), " → ").concat(tr(t.label), ": ").concat(format(l.value));
       paths += '<path id="sankey-link-'.concat(i, '" class="sankey-link" d="M').concat(x0, " ").concat(sy, " C").concat(xm, " ").concat(sy, " ").concat(xm, " ").concat(ty, " ").concat(x1, " ").concat(ty, '" stroke="').concat(color, '" stroke-width="').concat(thickness, '"><title>').concat(escapeHtml(title), "</title></path>");
       if (live) dots += flowDots("sankey-link-".concat(i), l.value, color, Math.min(4.5, Math.max(2, thickness / 2)), "sankey:".concat(l.source, ">").concat(l.target));
     });
@@ -1188,8 +1204,9 @@
       const labelY = n.y + n.h / 2 + 4;
       const left = n.column === 0;
       const tx = left ? n.x - 6 : n.x + nodeW + 6;
-      const name = escapeHtml(shorten(n.label, narrow ? 13 : 24));
-      boxes += "\n        <g>\n          <title>".concat(escapeHtml("".concat(n.label, ": ").concat(format(n.value))), '</title>\n          <rect x="').concat(n.x, '" y="').concat(n.y, '" width="').concat(nodeW, '" height="').concat(n.h, '" rx="3" fill="').concat(n.color, '"/>\n          <text class="sankey-label" x="').concat(tx, '" y="').concat(labelY, '" text-anchor="').concat(left ? "end" : "start", '"><tspan class="sankey-name">').concat(name, '</tspan> <tspan class="sankey-value">').concat(formatShort(n.value), "</tspan></text>\n        </g>");
+      const label = (_c = (_b = window.EnergyI18n) == null ? void 0 : _b.translate(n.label)) != null ? _c : n.label;
+      const name = escapeHtml(shorten(label, narrow ? 13 : 24));
+      boxes += "\n        <g>\n          <title>".concat(escapeHtml("".concat(label, ": ").concat(format(n.value))), '</title>\n          <rect x="').concat(n.x, '" y="').concat(n.y, '" width="').concat(nodeW, '" height="').concat(n.h, '" rx="3" fill="').concat(n.color, '"/>\n          <text class="sankey-label" x="').concat(tx, '" y="').concat(labelY, '" text-anchor="').concat(left ? "end" : "start", '"><tspan class="sankey-name">').concat(name, '</tspan> <tspan class="sankey-value">').concat(formatShort(n.value), "</tspan></text>\n        </g>");
     }
     el.innerHTML = '\n      <svg viewBox="0 -4 '.concat(width, " ").concat(height + 8, '" width="').concat(width, '" height="').concat(height + 8, '" role="img" aria-label="Energiestromen van bron naar verbruiker">\n        ').concat(paths, '\n        <g class="sankey-dots">').concat(dots, "</g>\n        ").concat(boxes, "\n      </svg>");
     const shape = "".concat(live, "|").concat(state.period, "|").concat(links.map((l) => "".concat(l.source, ">").concat(l.target)).sort().join(","));
@@ -1466,7 +1483,7 @@
     el.classList.toggle("pickable", timelineShown() && day === state.period);
   }
   async function loadPowerToday() {
-    if (!$("power-chart") && !$("phases-chart") && !$("groups-chart") || POWER_DAYS[state.period]) return;
+    if (!$("power-chart") && !$("phases-chart") && !$("groups-chart") && !$("heatchart-chart") || POWER_DAYS[state.period]) return;
     try {
       state.powerToday = await state.options.get("/history?period=today");
     } catch {
@@ -1474,6 +1491,160 @@
     renderPower();
     renderPhaseChart();
     renderGroupChart();
+    renderHeatChart();
+  }
+  function renderHeatChart() {
+    var _a2, _b, _c;
+    const el = $("heatchart-chart");
+    if (!el) return;
+    charts.set("heatchart-chart", renderHeatChart);
+    const day = POWER_DAYS[state.period] ? state.period : "today";
+    const history = POWER_DAYS[state.period] ? state.history : state.powerToday;
+    const data = history == null ? void 0 : history.heatChart;
+    const summaryEl = $("heatchart-summary");
+    const legendEl = $("heatchart-legend");
+    const hasPower = Array.isArray(data == null ? void 0 : data.watts) && data.watts.some((v) => typeof v === "number");
+    const hasTemp = Array.isArray(data == null ? void 0 : data.temperature) && data.temperature.some((v) => typeof v === "number");
+    if (!hasPower && !hasTemp) {
+      el.innerHTML = '<div class="empty">'.concat(history ? "Geen vermogen van de warmtepomp of temperatuur van de thermostaat gevonden" : "Laden…", "</div>");
+      if (summaryEl) summaryEl.innerHTML = "";
+      if (legendEl) legendEl.innerHTML = "";
+      return;
+    }
+    const colors = { power: css("--heating"), temp: css("--grid"), card: css("--card") };
+    const hasTarget = hasTemp && Array.isArray(data.target) && data.target.some((v) => typeof v === "number");
+    const marks = {
+      temp: '<i style="display:inline-block;width:14px;height:0;border-top:3px solid '.concat(colors.temp, ';vertical-align:3px;margin-right:5px"></i>'),
+      target: '<i style="display:inline-block;width:14px;height:0;border-top:3px dashed '.concat(colors.temp, ';vertical-align:3px;margin-right:5px"></i>'),
+      power: '<i style="display:inline-block;width:10px;height:10px;border-radius:3px;background:'.concat(colors.power, ';vertical-align:0;margin-right:5px"></i>')
+    };
+    if (legendEl) {
+      legendEl.innerHTML = (hasTemp ? "<span>".concat(marks.temp, "Temperatuur</span>") : "") + (hasTarget ? "<span>".concat(marks.target, "Ingesteld</span>") : "") + (hasPower ? "<span>".concat(marks.power, "Vermogen warmtepomp</span>") : "");
+    }
+    const start2 = Date.parse(data.start);
+    const stepMs = data.step * 1e3;
+    const end = new Date(start2);
+    end.setDate(end.getDate() + 1);
+    const dayMs = end - start2;
+    const count = Math.max(((_a2 = data.watts) == null ? void 0 : _a2.length) || 0, ((_b = data.temperature) == null ? void 0 : _b.length) || 0, ((_c = data.target) == null ? void 0 : _c.length) || 0);
+    const number = (list) => (i) => typeof (list == null ? void 0 : list[i]) === "number" ? list[i] : null;
+    const temperatureAt = number(data.temperature);
+    const targetAt = number(data.target);
+    const wattsAt = number(data.watts);
+    const temps = [...data.temperature || [], ...hasTarget ? data.target : []].filter((v) => typeof v === "number");
+    let tLow = hasTemp ? Math.min(...temps) : 0;
+    let tHigh = hasTemp ? Math.max(...temps) : 0;
+    if (tHigh - tLow < 2) {
+      const middle = (tLow + tHigh) / 2;
+      tLow = middle - 1;
+      tHigh = middle + 1;
+    }
+    const tStep = [0.5, 1, 2, 5, 10].find((s) => (tHigh - tLow) / s <= 5) || 10;
+    const tBottom = Math.floor(tLow / tStep) * tStep;
+    const tTop = Math.ceil(tHigh / tStep) * tStep;
+    const intervals = hasTemp ? Math.max(2, Math.round((tTop - tBottom) / tStep)) : 4;
+    const maxWatts = Math.max(100, ...hasPower ? data.watts.filter((v) => typeof v === "number") : [0]);
+    const wStep = niceStep(maxWatts, intervals);
+    const wTop = wStep * intervals;
+    const width = el.clientWidth || 600;
+    const height = chartHeight(el, Number(el.dataset.height) || 240);
+    const pad = { left: hasTemp ? 40 : 4, right: hasPower ? 44 : 8, top: 10, bottom: 20 };
+    const plotW = width - pad.left - pad.right;
+    const plotH = height - pad.top - pad.bottom;
+    const X = (t) => pad.left + Math.min(1, Math.max(0, (t - start2) / dayMs)) * plotW;
+    const yAt = (k) => pad.top + plotH - k / intervals * plotH;
+    const YT = (v) => yAt((v - tBottom) / tStep);
+    const YW = (w) => pad.top + plotH - w / wTop * plotH;
+    const f = (n) => n.toFixed(1);
+    const kW = wStep >= 1e3;
+    let axis = "";
+    for (let k = 0; k <= intervals; k++) {
+      const y = f(yAt(k));
+      axis += '<line x1="'.concat(pad.left, '" x2="').concat(pad.left + plotW, '" y1="').concat(y, '" y2="').concat(y, '" class="').concat(k === 0 ? "zero" : "", '"/>');
+      if (hasTemp) {
+        axis += '<text x="'.concat(pad.left - 5, '" y="').concat(Number(y) + 4, '" text-anchor="end">').concat(nf(tStep < 1 ? 1 : 0).format(tBottom + k * tStep)).concat(k === intervals ? " °C" : "", "</text>");
+      }
+      if (hasPower) {
+        const w = k * wStep;
+        axis += '<text x="'.concat(width - pad.right + 6, '" y="').concat(Number(y) + 4, '">').concat(nf(kW && wStep % 1e3 ? 1 : 0).format(kW ? w / 1e3 : w)).concat(k === intervals ? kW ? " kW" : " W" : "", "</text>");
+      }
+    }
+    const hourEvery = plotW < 360 ? 6 : 3;
+    for (let h = hourEvery; h < 24; h += hourEvery) {
+      axis += '<text x="'.concat(f(X(new Date(start2).setHours(h, 0, 0, 0))), '" y="').concat(height - 4, '" text-anchor="middle">').concat(String(h).padStart(2, "0"), ":00</text>");
+    }
+    const runsOf = (at) => {
+      const runs = [];
+      let run = [];
+      for (let i = 0; i < count; i++) {
+        if (at(i) !== null) run.push(i);
+        else if (run.length) {
+          runs.push(run);
+          run = [];
+        }
+      }
+      if (run.length) runs.push(run);
+      return runs;
+    };
+    const px = (i) => X(start2 + (i + 0.5) * stepMs);
+    let shapes = "";
+    if (hasPower) {
+      for (const run of runsOf(wattsAt)) {
+        const top = run.map((i) => [px(i), YW(wattsAt(i))]);
+        const floor = f(YW(0));
+        shapes += '<path class="power-area" d="'.concat(smoothPath(top), " L").concat(f(top[top.length - 1][0]), " ").concat(floor, " L").concat(f(top[0][0]), " ").concat(floor, ' Z" fill="').concat(colors.power, '" fill-opacity="0.32"/>') + '<path class="power-edge" d="'.concat(smoothPath(top), '" stroke="').concat(colors.power, '"/>');
+      }
+    }
+    if (hasTarget) {
+      for (const run of runsOf(targetAt)) {
+        shapes += '<path d="'.concat(smoothPath(run.map((i) => [px(i), YT(targetAt(i))])), '" fill="none" stroke="').concat(colors.temp, '" stroke-width="1.6" stroke-dasharray="5 4" stroke-opacity="0.8"/>');
+      }
+    }
+    if (hasTemp) {
+      for (const run of runsOf(temperatureAt)) {
+        shapes += '<path d="'.concat(smoothPath(run.map((i) => [px(i), YT(temperatureAt(i))])), '" fill="none" stroke="').concat(colors.temp, '" stroke-width="2.2" stroke-linejoin="round"/>');
+      }
+    }
+    let lastIndex = -1;
+    for (let i = count - 1; i >= 0 && lastIndex < 0; i--) if (temperatureAt(i) !== null || wattsAt(i) !== null) lastIndex = i;
+    const nowDot = day === "today" && lastIndex >= 0 && temperatureAt(lastIndex) !== null ? '<circle cx="'.concat(f(px(lastIndex)), '" cy="').concat(f(YT(temperatureAt(lastIndex))), '" r="3.5" fill="').concat(colors.temp, '" stroke="').concat(colors.card, '" stroke-width="1.5"/>') : "";
+    const readout = (when, i) => {
+      const values = [
+        hasTemp && { color: colors.temp, mark: marks.temp, title: "Temperatuur", text: temperatureAt(i) === null ? "–" : "".concat(nf(1).format(temperatureAt(i)), " °C") },
+        hasTarget && { color: colors.temp, mark: marks.target, title: "Ingesteld", text: targetAt(i) === null ? "–" : "".concat(nf(1).format(targetAt(i)), " °C") },
+        hasPower && { color: colors.power, mark: marks.power, title: "Vermogen warmtepomp", text: formatPower(wattsAt(i)) }
+      ].filter(Boolean);
+      return '<div class="power-values">'.concat(values.map((v) => '<span class="power-value" style="color:'.concat(v.color, '" title="').concat(v.title, '">').concat(v.mark).concat(v.text, "</span>")).join(""), '</div>\n        <div class="power-when">').concat(when, "</div>");
+    };
+    const totalsHtml = readout(typeof data.kWh === "number" ? "".concat(POWER_DAYS[day], " · warmtepomp ").concat(formatEnergy(data.kWh), " kWh") : POWER_DAYS[day], Math.max(0, lastIndex));
+    if (summaryEl) summaryEl.innerHTML = totalsHtml;
+    el.innerHTML = '\n      <svg viewBox="0 0 '.concat(width, " ").concat(height, '" width="').concat(width, '" height="').concat(height, '" role="img" aria-label="Warmtepomp en temperatuur">\n        <g class="axis">').concat(axis, "</g>\n        ").concat(shapes, "\n        ").concat(nowDot, '\n        <g class="power-hover" visibility="hidden">\n          <line class="power-cursor" y1="').concat(pad.top, '" y2="').concat(pad.top + plotH, '"/>\n          ').concat(hasTemp ? '<circle class="heat-dot" r="3.5" fill="'.concat(colors.temp, '" stroke="').concat(colors.card, '" stroke-width="1.5"/>') : "", "\n        </g>\n      </svg>");
+    const hover = el.querySelector(".power-hover");
+    const hide = () => {
+      hover.setAttribute("visibility", "hidden");
+      if (summaryEl) summaryEl.innerHTML = totalsHtml;
+    };
+    el.onpointerleave = hide;
+    el.onpointermove = (event) => {
+      const box = el.querySelector("svg").getBoundingClientRect();
+      const x = (event.clientX - box.left) * width / box.width;
+      if (x < pad.left || x > pad.left + plotW || lastIndex < 0) {
+        hide();
+        return;
+      }
+      const i = Math.min(lastIndex, Math.max(0, Math.floor((x - pad.left) / plotW * dayMs / stepMs)));
+      const cx = f(px(i));
+      hover.setAttribute("visibility", "visible");
+      const cursor = hover.querySelector("line");
+      cursor.setAttribute("x1", cx);
+      cursor.setAttribute("x2", cx);
+      const dot = hover.querySelector(".heat-dot");
+      if (dot) {
+        dot.setAttribute("cx", cx);
+        dot.setAttribute("cy", temperatureAt(i) === null ? -10 : f(YT(temperatureAt(i))));
+      }
+      if (summaryEl) summaryEl.innerHTML = readout(hhmm(start2 + i * stepMs), i);
+    };
   }
   const euro = (value, digits = 2) => {
     var _a2;
@@ -1493,7 +1664,7 @@
     return css("--hot");
   }
   function renderPrices(prices) {
-    var _a2, _b;
+    var _a2, _b, _c;
     if (!$("price-now")) return;
     const ok = Boolean(prices && !prices.error && ((_a2 = prices.today) == null ? void 0 : _a2.length));
     toggleEmpty("prices", ok);
@@ -1521,14 +1692,20 @@
       facts.push("<li><span>Gas nu</span><strong>".concat(euro(prices.gas.now, 3), " per m³</strong></li>"));
       if (typeof prices.gas.next === "number") facts.push("<li><span>Gas vanaf 6:00</span><strong>".concat(euro(prices.gas.next, 3), " per m³</strong></li>"));
     }
+    const sun = ((_c = prices.solar) == null ? void 0 : _c.length) ? prices.solar : null;
+    if (sun) {
+      const peak = sun.reduce((a, b) => b.w > a.w ? b : a);
+      const day = new Date(peak.t).getDate() !== (/* @__PURE__ */ new Date()).getDate() ? "morgen " : "";
+      facts.push("<li><span>Verwachte zon (stippellijn)</span><strong>piek ".concat(formatPower(peak.w), " · ").concat(day).concat(hm(peak.t), "</strong></li>"));
+    }
     $("price-facts").innerHTML = facts.join("");
-    renderPriceChart([...prices.today, ...prices.tomorrow]);
+    renderPriceChart([...prices.today, ...prices.tomorrow], sun);
   }
-  function renderPriceChart(list) {
+  function renderPriceChart(list, sun = null) {
     var _a2;
     const el = $("prices-chart");
     if (!el) return;
-    charts.set("prices-chart", () => renderPriceChart(list));
+    charts.set("prices-chart", () => renderPriceChart(list, sun));
     const width = el.clientWidth || 600;
     const height = chartHeight(el, 150);
     const pad = { left: 34, right: 4, top: 8, bottom: 20 };
@@ -1566,7 +1743,34 @@
         axis += '<text x="'.concat(pad.left + band * i + band / 2, '" y="').concat(height - 4, '" text-anchor="middle">').concat(hour === 0 && i > 0 ? "morgen" : String(hour).padStart(2, "0"), "</text>");
       }
     });
-    el.innerHTML = '<svg viewBox="0 0 '.concat(width, " ").concat(height, '" width="').concat(width, '" height="').concat(height, '"><g class="axis">').concat(axis, "</g>").concat(bars, "</svg>");
+    let line = "";
+    if (sun) {
+      const starts = list.map((p) => new Date(p.t).getTime());
+      const ends = list.map((p, i) => starts[i] + (p.minutes || 60) * 6e4);
+      const maxW = Math.max(...sun.map((p) => p.w), 1);
+      const points = [];
+      for (const p of sun) {
+        const i = starts.findIndex((s, k) => s <= p.t && p.t < ends[k]);
+        if (i < 0) continue;
+        const x = pad.left + band * (i + (p.t - starts[i]) / (ends[i] - starts[i]));
+        points.push({ w: p.w, x, y: y(0) - p.w / maxW * (y(0) - pad.top) * 0.9 });
+      }
+      const runs = [];
+      let current = [];
+      points.forEach((pt, k) => {
+        var _a3, _b;
+        if (pt.w > 0 || ((_a3 = points[k - 1]) == null ? void 0 : _a3.w) > 0 || ((_b = points[k + 1]) == null ? void 0 : _b.w) > 0) {
+          current.push([pt.x, pt.y]);
+        } else if (current.length) {
+          runs.push(current);
+          current = [];
+        }
+      });
+      if (current.length) runs.push(current);
+      const d = runs.filter((run) => run.length > 1).map((run) => smoothPath(run)).join(" ");
+      if (d) line = '<path d="'.concat(d, '" fill="none" stroke="').concat(css("--card"), '" stroke-width="4" stroke-opacity="0.7" stroke-linecap="round"/><path class="power-forecast" d="').concat(d, '" stroke="').concat(css("--text"), '"/>');
+    }
+    el.innerHTML = '<svg viewBox="0 0 '.concat(width, " ").concat(height, '" width="').concat(width, '" height="').concat(height, '"><g class="axis">').concat(axis, "</g>").concat(bars).concat(line, "</svg>");
   }
   function renderCo2(co2) {
     if (!$("co2-now")) return;
@@ -1662,7 +1866,9 @@
     const list = history.devices || [];
     const max = Math.max(1e-3, ...list.map((d) => d.kWh));
     const total = history.totals.consumption;
-    el.innerHTML = list.length ? list.map((d) => '\n          <li>\n            <div class="consumer-row"><span>'.concat(escapeHtml(d.name)).concat(estimateTag(d), "</span><strong>").concat(formatEnergy(d.kWh)).concat(total > 0 ? ' <small class="muted">'.concat(nf(0).format(d.kWh / total * 100), "%</small>") : "", '</strong></div>\n            <div class="bar"><i style="width:').concat(Math.max(2, d.kWh / max * 100), '%;background:var(--ev)"></i></div>\n          </li>')).join("") : '<li class="muted">Geen apparaten met een kWh-meter gevonden</li>';
+    const price = typeof history.devicePrice === "number" ? history.devicePrice : null;
+    const extra = (d) => [price !== null ? euro(d.kWh * price) : "", total > 0 ? "".concat(nf(0).format(d.kWh / total * 100), "%") : ""].filter(Boolean).join(" · ");
+    el.innerHTML = list.length ? list.map((d) => '\n          <li>\n            <div class="consumer-row"><span>'.concat(escapeHtml(d.name)).concat(estimateTag(d), "</span><strong>").concat(formatEnergy(d.kWh)).concat(extra(d) ? ' <small class="muted">'.concat(extra(d), "</small>") : "", '</strong></div>\n            <div class="bar"><i style="width:').concat(Math.max(2, d.kWh / max * 100), '%;background:var(--ev)"></i></div>\n          </li>')).join("") : '<li class="muted">Geen apparaten met een kWh-meter gevonden</li>';
   }
   function renderCosts(history) {
     var _a2;
@@ -1781,6 +1987,17 @@
     $("batterysize-sizes").innerHTML = '<tr><td>Capaciteit</td><td class="muted">dekt</td><td>per jaar</td></tr>' + data.sizes.map((s) => "<tr><td>".concat(nf(1).format(s.kWh), ' kWh</td><td class="muted">').concat(share(s.share), "</td><td>").concat(typeof s.perYear === "number" ? "".concat(nf(0).format(s.perYear), " kWh") : "–", "</td></tr>")).join("");
     $("batterysize-powers").innerHTML = "<tr><td>Vermogen</td><td>dekt</td></tr>" + data.powers.map((p) => "<tr><td>".concat(formatPower(p.watts), "</td><td>").concat(share(p.share), "</td></tr>")).join("");
   }
+  const BASELOAD_SHOWN = 3;
+  const BASELOAD_MORE_KEY = "energy-dashboard-baseload-more";
+  function baseloadHint(baseload) {
+    var _a2;
+    const check = baseload.deviceCheck;
+    if (!check || ((_a2 = baseload.devices) == null ? void 0 : _a2.length)) return "";
+    return check.read ? "Geen apparaat met een vermogensmeter stond aan op de stilste momenten. Het sluipverbruik komt van wat Homey niet meet." : "Geen apparaat met een vermogensmeter heeft metingen van gisteren in Homey Insights, dus het blok kan niet laten zien wat er aan stond.";
+  }
+  function quietAtText(baseload) {
+    return (baseload.quietAt || []).map((x) => "".concat(hm(x.from), "–").concat(hm(x.to))).join(" · ");
+  }
   function renderBaseload(baseload) {
     if (!$("baseload-watts")) return;
     toggleEmpty("baseload", Boolean(baseload));
@@ -1790,8 +2007,50 @@
     if (typeof baseload.yearCost === "number") {
       facts.push("<li><span>Kost per jaar</span><strong>± ".concat(euro(baseload.yearCost, 0), "</strong></li>"));
     }
-    facts.push("<li><span>Gemeten</span><strong>vannacht 1:00–5:00</strong></li>");
+    facts.push("<li><span>Gemeten</span><strong>gisteren, hele dag</strong></li>");
+    const when = quietAtText(baseload);
+    if (when) facts.push("<li><span>".concat(baseload.quietAt.length > 1 ? "Stilste momenten" : "Stilste moment", "</span><strong>").concat(when, "</strong></li>"));
+    const left = baseload.left || [];
+    const names = (list) => escapeHtml(list.map((d) => d.name).join(", "));
+    if (left.some((d) => d.read)) facts.push("<li><span>Niet meegeteld</span><strong>".concat(names(left.filter((d) => d.read)), "</strong></li>"));
+    if (left.some((d) => !d.read)) facts.push("<li><span>Geen metingen van gisteren</span><strong>".concat(names(left.filter((d) => !d.read)), "</strong></li>"));
     $("baseload-facts").innerHTML = facts.join("");
+    const devices = baseload.devices || [];
+    if ($("baseload-devices")) {
+      const hint = baseloadHint(baseload);
+      $("baseload-devices-title").hidden = !devices.length && !hint;
+      setText("baseload-devices-title", hint || "Aan op de stilste momenten");
+      const perSpan = (baseload.quietAt || []).some((x) => typeof x.watts === "number") && devices.some((d) => Array.isArray(d.spans));
+      let more = false;
+      try {
+        more = localStorage.getItem(BASELOAD_MORE_KEY) === "1";
+      } catch {
+      }
+      more = more && perSpan;
+      $("baseload-devices").innerHTML = more ? baseloadSpans(baseload) : devices.slice(0, BASELOAD_SHOWN).map((d) => "<li><span>".concat(escapeHtml(d.name), "</span><strong>").concat(baseloadPower(d, d.watts), "</strong></li>")).join("");
+      const button = $("baseload-more");
+      if (button) {
+        button.hidden = !perSpan && devices.length <= BASELOAD_SHOWN;
+        button.textContent = more ? "Minder" : "Meer";
+        button.onclick = () => {
+          try {
+            localStorage.setItem(BASELOAD_MORE_KEY, more ? "0" : "1");
+          } catch {
+          }
+          renderBaseload(baseload);
+        };
+      }
+    }
+  }
+  const baseloadPower = (d, watts) => "".concat(d.estimated ? "≈ " : "").concat(formatPower(watts));
+  function baseloadSpans(baseload) {
+    return baseload.quietAt.map((span, n) => {
+      const on = baseload.devices.filter((d) => d.spans && d.spans[n] >= 1).sort((a, b) => b.spans[n] - a.spans[n]);
+      const known = on.reduce((sum, d) => sum + d.spans[n], 0);
+      const rows = on.map((d) => "<li><span>".concat(escapeHtml(d.name), "</span><strong>").concat(baseloadPower(d, d.spans[n]), "</strong></li>"));
+      if (typeof span.watts === "number") rows.push("<li><span>Niet gemeten</span><strong>".concat(formatPower(Math.max(0, span.watts - known)), "</strong></li>"));
+      return '<li class="sub-head"><span>'.concat(hm(span.from), "–").concat(hm(span.to), "</span><strong>").concat(typeof span.watts === "number" ? formatPower(span.watts) : "", "</strong></li>").concat(rows.join(""));
+    }).join("");
   }
   function renderPhases(data) {
     var _a2, _b;
@@ -2022,6 +2281,491 @@
     const floor = peak.minKw ? '<line x1="'.concat(pad.left, '" x2="').concat(width - pad.right, '" y1="').concat(y(peak.minKw), '" y2="').concat(y(peak.minKw), '" stroke="').concat(css("--muted"), '" stroke-dasharray="3 4"/>') : "";
     el.innerHTML = '<svg viewBox="0 0 '.concat(width, " ").concat(height, '" width="').concat(width, '" height="').concat(height, '" role="img" aria-label="Maandpiek"><g class="axis">').concat(axis, "</g>").concat(floor).concat(bars, "</svg>");
   }
+  const APPLIANCE_VERDICTS = {
+    good: "Al zuinig",
+    replace: "Vervangen loont",
+    broken: "Vervang pas als hij stuk gaat",
+    keep: "Vervangen loont niet",
+    saving: "Besparing mogelijk",
+    measuring: "Nog aan het meten",
+    nodata: "Geen meting gevonden"
+  };
+  const APPLIANCE_TYPES = { fridge: "Koelkast", combi: "Koel-vriescombinatie", freezer: "Vriezer" };
+  function renderAppliances(data) {
+    if (!$("appliances-list")) return;
+    const ok = Boolean(data && data.items && data.items.length);
+    toggleEmpty("appliances", ok);
+    if (!ok) {
+      setText("appliances-empty", data === void 0 ? "Verschijnt na het opslaan van de indeling" : data === null ? "Laden…" : "Kies je koelkast of vriezer bij de instellingen van de app (Apparaat vervangen?).");
+      return;
+    }
+    const range = (low, high, format) => low === high ? format(low) : "".concat(format(low), " – ").concat(format(high));
+    const kWh = (v) => "".concat(nf(0).format(v), " kWh");
+    const amount = (v) => money(v, 0);
+    const days = (n) => "".concat(nf(0).format(n), " ").concat(n === 1 ? "dag" : "dagen");
+    const years = (item) => {
+      if (item.paybackHigh === null) return "meer dan ".concat(nf(0).format(item.paybackLow), " jaar");
+      return "".concat(range(item.paybackLow, item.paybackHigh, (v) => nf(0).format(v)), " jaar");
+    };
+    const dotted = (parts) => parts.filter(Boolean).map((p) => "<span>".concat(p, "</span>")).join(" · ");
+    const kindOf = (kind, builtIn) => "".concat(APPLIANCE_TYPES[kind], ", ").concat(builtIn ? "inbouw" : "vrijstaand");
+    const model = (m) => {
+      const type = [
+        kindOf(m.kind, m.builtIn),
+        typeof m.liters === "number" ? "".concat(nf(0).format(m.liters), " L") : "",
+        typeof m.height === "number" ? "".concat(nf(0).format(m.height), " cm") : "",
+        m.energyClass ? "label ".concat(escapeHtml(m.energyClass)) : ""
+      ];
+      const parts = [typeof m.price === "number" ? amount(m.price) : "", "".concat(kWh(m.kWh), " per jaar")];
+      if (typeof m.payback === "number") parts.push("terug in ".concat(nf(0).format(m.payback), " jaar"));
+      return '<li class="appliance-model"><span>'.concat(m.role === "quick" ? "Snelst terugverdiend" : "Zuinigst", '</span>\n        <a href="https://eprel.ec.europa.eu/qr/').concat(encodeURIComponent(m.eprel), '" target="_blank" rel="noopener">').concat(escapeHtml("".concat(m.brand, " ").concat(m.model)), "</a>\n        <small>").concat(dotted(type), "</small>\n        <small>").concat(dotted(parts), "</small></li>");
+    };
+    const facts = (item) => {
+      if (item.verdict === "measuring") return [fact("Gemeten over", days(item.days)), fact("Nog nodig", days(item.daysLeft))];
+      if (item.verdict === "nodata") return [];
+      const measured = [
+        fact("Gemeten verbruik per jaar", kWh(item.year)),
+        typeof item.roomTemp === "number" ? fact("Ruimtetemperatuur", fmtTemp(item.roomTemp)) : ""
+      ];
+      if (item.models) {
+        return [...measured, typeof item.kWhLow === "number" ? fact("Bespaart per jaar", kWh(item.kWhLow)) : "", ...item.models.map(model)];
+      }
+      return [
+        ...measured,
+        fact("Type nieuw apparaat", dotted([kindOf(item.type, item.builtIn), typeof item.liters === "number" ? "".concat(nf(0).format(item.liters), " L") : ""])),
+        typeof item.cost === "number" ? fact("Aanschaf", amount(item.cost)) : "",
+        fact("Nieuw apparaat per jaar", range(item.newLow, item.newHigh, kWh)),
+        typeof item.saveLow === "number" ? fact("Bespaart per jaar", range(item.saveLow, item.saveHigh, amount)) : "",
+        typeof item.kWhLow === "number" ? fact("Bespaart per jaar", range(item.kWhLow, item.kWhHigh, kWh)) : "",
+        typeof item.paybackLow === "number" ? fact("Terugverdiend in", years(item)) : ""
+      ];
+    };
+    setText("appliances-price", typeof data.price === "number" ? "".concat(money(data.price), " per kWh") : "");
+    $("appliances-list").innerHTML = data.items.map((item) => '<div class="appliance">\n      <div class="appliance-head"><strong>'.concat(escapeHtml(item.name), '</strong><span class="').concat(item.verdict, '">').concat(APPLIANCE_VERDICTS[item.verdict], '</span></div>\n      <ul class="facts">').concat(facts(item).join(""), "</ul>\n    </div>")).join("");
+    const notes = ["Verbruik is de meting omgerekend naar een jaar; in de zomer ligt het wat hoger."];
+    if (data.items.some((item) => !item.models && typeof item.newLow === "number")) notes.push("Een nieuw apparaat is een schatting, tenzij je het label invult.");
+    if (data.items.some((item) => item.askSize)) notes.push("Vul bij de instellingen de inhoud of hoogte in om echte modellen te zien.");
+    if (/^\d{4}-\d\d$/.test(data.modelsChecked || "")) {
+      const month = new Date("".concat(data.modelsChecked, "-01T12:00:00")).toLocaleDateString(LOCALE, { month: "long", year: "numeric" });
+      notes.push("Modellen met het verbruik van hun energielabel, uit een lijst die bij de app hoort. Prijzen zijn indicatief, nagekeken in ".concat(month, "."));
+    }
+    if (data.items.some((item) => typeof item.roomTemp === "number")) notes.push("Het nieuwe apparaat is omgerekend naar de temperatuur van de ruimte.");
+    if (data.priceAssumed) notes.push("Geen stroomprijs bekend, daarom gerekend met € 0,30 per kWh.");
+    if (data.solar) notes.push("Met zonnepanelen bespaar je overdag minder als je die stroom anders zou terugleveren.");
+    $("appliances-note").innerHTML = notes.map((n) => "<span>".concat(n, "</span>")).join(" ");
+  }
+  const ROOM_CHOICE_KEYS = { climate: "energy-dashboard-climate-room", heatup: "energy-dashboard-heatup-room" };
+  const ROOM_PERIODS = { climate: ["day", "week", "month", "year"], heatup: ["day", "week"] };
+  const ROOM_CHART_TTL = 5 * 60 * 1e3;
+  const roomCharts = { climate: {}, heatup: {} };
+  const roomLists = { climate: [], heatup: [] };
+  function roomChoice(kind) {
+    var _a2;
+    let choice = {};
+    try {
+      choice = JSON.parse(localStorage.getItem(ROOM_CHOICE_KEYS[kind]) || "{}") || {};
+    } catch {
+    }
+    const rooms = roomLists[kind];
+    const room = rooms.some((r) => r.id === choice.room) ? choice.room : ((_a2 = rooms[0]) == null ? void 0 : _a2.id) || null;
+    const period = ROOM_PERIODS[kind].includes(choice.period) ? choice.period : "day";
+    return { room, period };
+  }
+  function saveRoomChoice(kind, change) {
+    const next = { ...roomChoice(kind), ...change };
+    try {
+      localStorage.setItem(ROOM_CHOICE_KEYS[kind], JSON.stringify(next));
+    } catch {
+    }
+    return next;
+  }
+  function duration(minutes) {
+    if (typeof minutes !== "number") return "–";
+    const m = Math.max(0, Math.round(minutes));
+    if (m < 60) return "".concat(m, " min");
+    const rest = m % 60;
+    return rest ? "".concat(Math.floor(m / 60), " u ").concat(rest, " min") : "".concat(m / 60, " u");
+  }
+  const degrees = (value, digits = 1) => typeof value === "number" ? "".concat(nf(digits).format(value), "°") : "–";
+  function wireRooms(kind, list, redraw2) {
+    list.onclick = (event) => {
+      const row = event.target.closest("[data-room]");
+      if (!row) return;
+      saveRoomChoice(kind, { room: row.dataset.room });
+      redraw2();
+    };
+    list.onkeydown = (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      const row = event.target.closest("[data-room]");
+      if (!row) return;
+      event.preventDefault();
+      saveRoomChoice(kind, { room: row.dataset.room });
+      redraw2();
+    };
+  }
+  function wirePeriods(kind, nav, period, redraw2) {
+    if (!nav) return;
+    nav.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b.dataset.period === period));
+    nav.onclick = (event) => {
+      var _a2;
+      const chosen = (_a2 = event.target.closest("button[data-period]")) == null ? void 0 : _a2.dataset.period;
+      if (!chosen) return;
+      saveRoomChoice(kind, { period: chosen });
+      redraw2();
+    };
+  }
+  const roomRow = (room, selected, values, chip, notes) => '\n    <li class="room'.concat(selected ? " selected" : "", '" data-room="').concat(escapeHtml(room.id), '" tabindex="0" role="button" aria-pressed="').concat(selected, '">\n      <div class="room-row"><span class="room-name">').concat(escapeHtml(room.name), '</span><span class="room-values">').concat(values).concat(chip, "</span></div>\n      ").concat(notes.length ? '<div class="room-notes">'.concat(notes.map((n) => "<div>".concat(n, "</div>")).join(""), "</div>") : "", "\n    </li>");
+  const levelChip = (level, text) => text ? ' <b class="level level-'.concat(level, '">').concat(text, "</b>") : "";
+  const joined = (parts) => parts.filter(Boolean).map((p) => "<span>".concat(p, "</span>")).join('<span class="sep"> · </span>');
+  const CLIMATE_LEVELS = { wet: "Condens", edge: "Kans op condens", high: "Vochtig", ok: "Goed", unknown: "Onbekend" };
+  function renderClimate(data) {
+    const list = $("climate-rooms");
+    if (!list) return;
+    if (data === void 0 && state.at && roomLists.climate.length) return;
+    const rooms = (data == null ? void 0 : data.rooms) || [];
+    toggleEmpty("climate", rooms.length > 0);
+    if (!rooms.length) {
+      setText("climate-empty", data === void 0 ? "Verschijnt na het opslaan van de indeling" : "Geen apparaten met een vochtmeter gevonden.");
+      setText("climate-outdoor", "");
+      roomLists.climate = [];
+      return;
+    }
+    roomLists.climate = rooms;
+    const out = data.outdoor;
+    setText("climate-outdoor", out && typeof out.temperature === "number" ? typeof out.humidity === "number" ? "buiten ".concat(degrees(out.temperature), " · ").concat(nf(0).format(out.humidity), "%") : "buiten ".concat(degrees(out.temperature)) : "");
+    const { room: chosen, period } = roomChoice("climate");
+    list.innerHTML = rooms.map((r) => {
+      const values = "<strong>".concat(typeof r.humidity === "number" ? "".concat(nf(0).format(r.humidity), "%") : "–", '</strong> <span class="muted">').concat(degrees(r.temperature), "</span>");
+      const notes = [];
+      if (typeof r.dewPoint === "number") {
+        notes.push(typeof r.glass === "number" ? "Dauwpunt ".concat(degrees(r.dewPoint), " · glas ± ").concat(degrees(r.glass)) : "Dauwpunt ".concat(degrees(r.dewPoint)));
+      }
+      if (r.level === "wet" || r.level === "edge" || r.level === "high") {
+        if (r.airing === true && typeof r.outdoorAbsolute === "number" && typeof r.absolute === "number") {
+          notes.push("Ventileren helpt: buiten ".concat(nf(1).format(r.outdoorAbsolute), " g/m³, binnen ").concat(nf(1).format(r.absolute), " g/m³"));
+        } else if (r.airing === false) {
+          notes.push("Buiten zit nu evenveel vocht in de lucht, ventileren helpt weinig");
+        }
+        if (typeof r.warmer === "number") notes.push("Bij ".concat(degrees(r.warmer), " blijft het glas droog"));
+        else if (r.warmer === "no") notes.push("Alleen warmer stoken is niet genoeg, ventileer");
+      }
+      if (r.peaks && typeof r.peaks.minutes === "number") {
+        notes.push("Na een piek (douchen, koken) ± ".concat(duration(r.peaks.minutes), " tot het weer droog is (").concat(r.peaks.count, "×)"));
+      }
+      return roomRow(r, r.id === chosen, values, levelChip(r.level, CLIMATE_LEVELS[r.level]), notes);
+    }).join("");
+    wireRooms("climate", list, () => renderClimate(data));
+    wirePeriods("climate", $("climate-period"), period, () => renderClimate(data));
+    const room = rooms.find((r) => r.id === chosen);
+    setText("climate-chart-name", room ? room.name : "");
+    drawRoomChart("climate");
+    if (room) loadRoomChart("climate", room.id, period);
+  }
+  function renderHeatup(data) {
+    const list = $("heatup-rooms");
+    if (!list) return;
+    if (data === void 0 && state.at && roomLists.heatup.length) return;
+    const rooms = (data == null ? void 0 : data.rooms) || [];
+    toggleEmpty("heatup", rooms.length > 0);
+    if (!rooms.length) {
+      setText("heatup-empty", data === void 0 ? "Verschijnt na het opslaan van de indeling" : "Geen thermostaten of radiatorknoppen met een temperatuur gevonden.");
+      setText("heatup-sub", "");
+      roomLists.heatup = [];
+      return;
+    }
+    roomLists.heatup = rooms;
+    const hours = typeof data.hours === "number" ? data.hours : 2;
+    setText("heatup-sub", "laatste 30 dagen");
+    const { room: chosen, period } = roomChoice("heatup");
+    list.innerHTML = rooms.map((r) => {
+      const values = "<strong>".concat(degrees(r.temperature), "</strong>").concat(typeof r.target === "number" && !r.off ? ' <span class="muted">→ '.concat(degrees(r.target), "</span>") : "");
+      let level = "";
+      let chip = "";
+      if (r.off) {
+        level = "unknown";
+        chip = "Uit";
+      } else if (r.now && r.now.minutes >= hours * 60) {
+        level = "wet";
+        chip = "Wordt niet warm";
+      } else if (r.now) {
+        level = "edge";
+        chip = "Warmt op";
+      } else if (typeof r.temperature === "number" && typeof r.target === "number" && r.target - r.temperature < 0.5) {
+        level = "ok";
+        chip = "Op temperatuur";
+      }
+      const notes = [];
+      if (r.now) {
+        const rate = typeof r.now.rate === "number" ? "".concat(r.now.rate < 0 ? "−" : "+").concat(nf(1).format(Math.abs(r.now.rate))) : null;
+        const demand = typeof r.now.demand === "number" ? "vraag ".concat(nf(0).format(r.now.demand), "%") : null;
+        notes.push(joined([rate === null ? "Vraagt warmte sinds ".concat(duration(r.now.minutes)) : "Vraagt warmte sinds ".concat(duration(r.now.minutes), " · ").concat(rate, "° per uur"), demand]));
+      }
+      if (r.count > 0) {
+        notes.push(joined([
+          "".concat(r.count, "× opgewarmd"),
+          typeof r.rate === "number" ? "mediaan ".concat(nf(1).format(r.rate), "° per uur") : "",
+          typeof r.minutes === "number" ? "meestal warm na ".concat(duration(r.minutes)) : "",
+          r.late > 0 ? "".concat(r.late, "× langer dan ").concat(nf(0).format(hours), " uur") : ""
+        ]));
+      } else if (!r.now) {
+        notes.push("Nog geen keer opgewarmd gezien");
+      }
+      if (typeof r.slower === "number") notes.push('<em class="warn">Warmt '.concat(nf(1).format(r.slower), "× trager op dan je andere kamers</em>"));
+      return roomRow(r, r.id === chosen, values, levelChip(level, chip), notes);
+    }).join("");
+    wireRooms("heatup", list, () => renderHeatup(data));
+    wirePeriods("heatup", $("heatup-period"), period, () => renderHeatup(data));
+    const room = rooms.find((r) => r.id === chosen);
+    setText("heatup-chart-name", room ? room.name : "");
+    drawRoomChart("heatup");
+    if (room) loadRoomChart("heatup", room.id, period);
+  }
+  async function loadRoomChart(kind, room, period) {
+    const cache = roomCharts[kind];
+    const key = "".concat(room, "|").concat(period);
+    if (!state.options.get || cache.pending === key) return;
+    if (cache.key === key && Date.now() - cache.at < ROOM_CHART_TTL) return;
+    cache.pending = key;
+    try {
+      const data = await state.options.get("/room-chart?kind=".concat(kind, "&room=").concat(encodeURIComponent(room), "&period=").concat(period));
+      Object.assign(cache, { key, data, at: Date.now() });
+    } catch {
+      if (cache.key !== key) Object.assign(cache, { key, data: null });
+      cache.at = Date.now();
+    } finally {
+      cache.pending = null;
+    }
+    drawRoomChart(kind);
+  }
+  function drawRoomChart(kind, force = false) {
+    const el = $("".concat(kind, "-chart"));
+    if (!el) return;
+    charts.set("".concat(kind, "-chart"), () => drawRoomChart(kind, true));
+    const { room, period } = roomChoice(kind);
+    const cache = roomCharts[kind];
+    const stamp = "".concat(room, "|").concat(period, "|").concat(cache.key, "|").concat(cache.at, "|").concat(cache.pending);
+    if (!force && el.dataset.stamp === stamp && el.firstElementChild) return;
+    el.dataset.stamp = stamp;
+    const readoutEl = $("".concat(kind, "-readout"));
+    const legendEl = $("".concat(kind, "-legend"));
+    const data = cache.data;
+    if (!data) {
+      el.innerHTML = '<div class="empty">'.concat(room && (cache.pending || cache.key !== "".concat(room, "|").concat(period)) ? "Laden…" : "Geen metingen in deze periode", "</div>");
+      if (readoutEl) readoutEl.innerHTML = "";
+      if (legendEl) legendEl.innerHTML = "";
+      return;
+    }
+    const shownPeriod = data.period || period;
+    const colors = { water: css("--water"), temp: css("--grid"), warm: css("--warm"), dew: css("--export"), muted: css("--muted"), heating: css("--heating"), hot: css("--hot") };
+    if (kind === "climate") {
+      roomLineChart({
+        el,
+        readoutEl,
+        legendEl,
+        label: "Vocht en condens",
+        start: data.start,
+        step: data.step,
+        period: shownPeriod,
+        left: [
+          { title: "Temperatuur", values: data.temperature, color: colors.warm, width: 2.2 },
+          { title: "Dauwpunt", values: data.dewPoint, color: colors.dew, width: 1.6, dash: "5 4", opacity: 0.9 },
+          { title: "Glas (geschat)", values: data.glass, color: colors.hot, width: 1.6, dash: "1.5 3.5", opacity: 0.9 },
+          { title: "Buiten", values: data.outdoor, color: colors.muted, width: 1.2, opacity: 0.8 }
+        ],
+        right: [{ title: "Vochtigheid", values: data.humidity, color: colors.water, width: 2.2, unit: "%" }],
+        limit: typeof data.limit === "number" ? { value: data.limit, color: colors.water } : null
+      });
+    } else {
+      roomLineChart({
+        el,
+        readoutEl,
+        legendEl,
+        label: "Kamers opwarmen",
+        start: data.start,
+        step: data.step,
+        period: shownPeriod,
+        left: [
+          { title: "Temperatuur", values: data.temperature, color: colors.temp, width: 2.2 },
+          { title: "Ingesteld", values: data.target, color: colors.temp, width: 1.6, dash: "5 4", opacity: 0.8 },
+          { title: "Buiten", values: data.outdoor, color: colors.muted, width: 1.2, opacity: 0.8 }
+        ],
+        bands: { title: "Vraagt warmte", color: colors.heating, spans: data.spans || [] }
+      });
+    }
+  }
+  function roomLineChart(spec) {
+    const { el, readoutEl, legendEl, start: start2, step, period } = spec;
+    const known = (s) => Array.isArray(s.values) && s.values.some((v) => typeof v === "number");
+    const left = spec.left.filter(known);
+    const right = (spec.right || []).filter(known);
+    const bands = spec.bands && spec.bands.spans.length ? spec.bands : null;
+    if (!left.length && !right.length) {
+      el.innerHTML = '<div class="empty">Geen metingen in deze periode</div>';
+      if (readoutEl) readoutEl.innerHTML = "";
+      if (legendEl) legendEl.innerHTML = "";
+      return;
+    }
+    const all = [...left, ...right];
+    const count = Math.max(...all.map((s) => s.values.length));
+    const span = count * step;
+    const at = (s, i) => typeof s.values[i] === "number" ? s.values[i] : null;
+    const lineMark = (s) => '<i class="legend-line" style="border-top:'.concat(s.width >= 2 ? 3 : 2, "px ").concat(s.dash ? s.dash.startsWith("1.5") ? "dotted" : "dashed" : "solid", " ").concat(s.color, '"></i>');
+    const bandMark = (b) => '<i style="background:'.concat(b.color, ';opacity:0.35"></i>');
+    if (legendEl) {
+      legendEl.innerHTML = all.map((s) => "<span>".concat(lineMark(s)).concat(s.title, "</span>")).join("") + (bands ? "<span>".concat(bandMark(bands)).concat(bands.title, "</span>") : "") + (spec.limit ? '<span><i class="legend-line" style="border-top:1px dashed '.concat(spec.limit.color, '"></i>Grens</span>') : "");
+    }
+    const lv = left.flatMap((s) => s.values).filter((v) => typeof v === "number");
+    let lo = lv.length ? Math.min(...lv) : 0;
+    let hi = lv.length ? Math.max(...lv) : 0;
+    if (hi - lo < 2) {
+      const middle = (lo + hi) / 2;
+      lo = middle - 1;
+      hi = middle + 1;
+    }
+    const tStep = [0.5, 1, 2, 5, 10, 20].find((s) => (hi - lo) / s <= 5) || 20;
+    const tBottom = Math.floor(lo / tStep) * tStep;
+    const tTop = Math.ceil(hi / tStep) * tStep;
+    const intervals = lv.length ? Math.max(2, Math.round((tTop - tBottom) / tStep)) : 4;
+    let rBottom = 0;
+    let rStep = 25;
+    if (right.length) {
+      const rv = [...right.flatMap((s) => s.values).filter((v) => typeof v === "number"), ...spec.limit ? [spec.limit.value] : []];
+      const rLo = Math.max(0, Math.min(...rv) - 3);
+      const rHi = Math.min(100, Math.max(...rv) + 3);
+      rStep = [1, 2, 5, 10, 20, 25].find((s) => Math.ceil(rHi / s) - Math.floor(rLo / s) <= intervals) || 25;
+      rBottom = Math.floor(rLo / rStep) * rStep;
+      if (rBottom + rStep * intervals > 100) rBottom = Math.max(0, 100 - rStep * intervals);
+    }
+    const width = el.clientWidth || 600;
+    const height = chartHeight(el, Number(el.dataset.height) || 200);
+    const pad = { left: lv.length ? 40 : 6, right: right.length ? 40 : 8, top: 10, bottom: 20 };
+    const plotW = Math.max(10, width - pad.left - pad.right);
+    const plotH = Math.max(10, height - pad.top - pad.bottom);
+    const f = (n) => n.toFixed(1);
+    const X = (t) => pad.left + Math.min(1, Math.max(0, (t - start2) / span)) * plotW;
+    const px = (i) => X(start2 + (i + 0.5) * step);
+    const yAt = (k) => pad.top + plotH - k / intervals * plotH;
+    const YL = (v) => yAt((v - tBottom) / tStep);
+    const YR = (v) => yAt((v - rBottom) / rStep);
+    let axis = "";
+    for (let k = 0; k <= intervals; k++) {
+      const y = f(yAt(k));
+      axis += '<line x1="'.concat(pad.left, '" x2="').concat(pad.left + plotW, '" y1="').concat(y, '" y2="').concat(y, '" class="').concat(k === 0 ? "zero" : "", '"/>');
+      if (lv.length) axis += '<text x="'.concat(pad.left - 5, '" y="').concat(Number(y) + 4, '" text-anchor="end">').concat(nf(tStep < 1 ? 1 : 0).format(tBottom + k * tStep)).concat(k === intervals ? " °C" : "", "</text>");
+      if (right.length) axis += '<text x="'.concat(width - pad.right + 6, '" y="').concat(Number(y) + 4, '">').concat(nf(0).format(rBottom + k * rStep)).concat(k === intervals ? " %" : "", "</text>");
+    }
+    for (const [t, text] of timeTicks(start2, start2 + span, period, plotW)) {
+      axis += '<text x="'.concat(f(X(t)), '" y="').concat(height - 4, '" text-anchor="middle">').concat(escapeHtml(text), "</text>");
+    }
+    let shapes = "";
+    if (bands) {
+      for (const b of bands.spans) {
+        const x1 = X(b.start);
+        const x2 = Math.max(x1 + 1.5, X(b.end));
+        if (x2 <= pad.left || x1 >= pad.left + plotW) continue;
+        shapes += '<rect x="'.concat(f(x1), '" y="').concat(pad.top, '" width="').concat(f(x2 - x1), '" height="').concat(f(plotH), '" fill="').concat(bands.color, '" fill-opacity="').concat(b.reached ? 0.08 : 0.16, '"/>');
+      }
+    }
+    if (spec.limit && right.length) {
+      const y = f(YR(spec.limit.value));
+      shapes += '<line x1="'.concat(pad.left, '" x2="').concat(pad.left + plotW, '" y1="').concat(y, '" y2="').concat(y, '" stroke="').concat(spec.limit.color, '" stroke-width="1" stroke-dasharray="3 3" stroke-opacity="0.8"/>');
+    }
+    const runsOf = (s) => {
+      const runs = [];
+      let run = [];
+      for (let i = 0; i < count; i++) {
+        if (at(s, i) !== null) run.push(i);
+        else if (run.length) {
+          runs.push(run);
+          run = [];
+        }
+      }
+      if (run.length) runs.push(run);
+      return runs;
+    };
+    const draw = (s, Y) => runsOf(s).map((run) => {
+      const points = run.map((i) => [px(i), Y(at(s, i))]);
+      if (points.length === 1) return '<circle cx="'.concat(f(points[0][0]), '" cy="').concat(f(points[0][1]), '" r="1.6" fill="').concat(s.color, '"/>');
+      return '<path d="'.concat(smoothPath(points), '" fill="none" stroke="').concat(s.color, '" stroke-width="').concat(s.width || 2, '"').concat(s.dash ? ' stroke-dasharray="'.concat(s.dash, '" stroke-linecap="round"') : "", ' stroke-opacity="').concat(s.opacity || 1, '" stroke-linejoin="round"/>');
+    }).join("");
+    for (const s of left.slice(1).reverse()) shapes += draw(s, YL);
+    for (const s of right) shapes += draw(s, YR);
+    if (left[0]) shapes += draw(left[0], YL);
+    let lastIndex = -1;
+    for (let i = count - 1; i >= 0 && lastIndex < 0; i--) if (all.some((s) => at(s, i) !== null)) lastIndex = i;
+    const whenText = (i) => {
+      const d = new Date(start2 + i * step);
+      if (period === "year") return d.toLocaleDateString(LOCALE, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+      if (period === "day") return "".concat(hhmm(d), " – ").concat(hhmm(d.getTime() + step));
+      return "".concat(d.toLocaleDateString(LOCALE, { weekday: "short", day: "numeric", month: "short" }), " ").concat(hhmm(d));
+    };
+    const readout = (i) => {
+      const values = all.map((s) => {
+        const v = at(s, i);
+        const text = v === null ? "–" : s.unit === "%" ? "".concat(nf(0).format(v), "%") : "".concat(nf(1).format(v), "°");
+        return '<span class="power-value" style="color:'.concat(s.color, '" title="').concat(escapeHtml(s.title), '">').concat(lineMark(s)).concat(text, "</span>");
+      });
+      return '<div class="power-values">'.concat(values.join(""), '</div><div class="power-when">').concat(i >= 0 ? whenText(i) : "", "</div>");
+    };
+    const restHtml = readout(lastIndex);
+    if (readoutEl) readoutEl.innerHTML = restHtml;
+    el.innerHTML = '\n      <svg viewBox="0 0 '.concat(width, " ").concat(height, '" width="').concat(width, '" height="').concat(height, '" role="img" aria-label="').concat(escapeHtml(spec.label), '">\n        <g class="axis">').concat(axis, "</g>\n        ").concat(shapes, '\n        <g class="power-hover" visibility="hidden"><line class="power-cursor" y1="').concat(pad.top, '" y2="').concat(pad.top + plotH, '"/></g>\n      </svg>');
+    const hover = el.querySelector(".power-hover");
+    const hide = () => {
+      hover.setAttribute("visibility", "hidden");
+      if (readoutEl) readoutEl.innerHTML = restHtml;
+    };
+    el.onpointerleave = hide;
+    el.onpointermove = (event) => {
+      const box = el.querySelector("svg").getBoundingClientRect();
+      const x = (event.clientX - box.left) * width / box.width;
+      if (x < pad.left || x > pad.left + plotW || lastIndex < 0) {
+        hide();
+        return;
+      }
+      const i = Math.min(lastIndex, Math.max(0, Math.floor((x - pad.left) / plotW * count)));
+      const cx = f(px(i));
+      hover.setAttribute("visibility", "visible");
+      const cursor = hover.querySelector("line");
+      cursor.setAttribute("x1", cx);
+      cursor.setAttribute("x2", cx);
+      if (readoutEl) readoutEl.innerHTML = readout(i);
+    };
+  }
+  function timeTicks(from, till, period, plotW) {
+    const ticks = [];
+    const narrow = plotW < 360;
+    if (period === "day") {
+      const every = narrow ? 6 : 3;
+      const t = new Date(from);
+      t.setMinutes(0, 0, 0);
+      for (t.setHours(t.getHours() + 1); t < till; t.setHours(t.getHours() + 1)) {
+        if (t.getHours() % every === 0) ticks.push([t.getTime(), "".concat(String(t.getHours()).padStart(2, "0"), ":00")]);
+      }
+    } else if (period === "week") {
+      const d = new Date(from);
+      d.setHours(12, 0, 0, 0);
+      if (d < from) d.setDate(d.getDate() + 1);
+      for (; d < till; d.setDate(d.getDate() + 1)) ticks.push([d.getTime(), d.toLocaleDateString(LOCALE, { weekday: "short" })]);
+    } else if (period === "month") {
+      const every = narrow ? 7 : 4;
+      const d = new Date(from);
+      d.setHours(0, 0, 0, 0);
+      d.setDate(d.getDate() + 1);
+      for (let n = 0; d < till; d.setDate(d.getDate() + 1), n++) {
+        if (n % every === 0) ticks.push([d.getTime(), d.toLocaleDateString(LOCALE, { day: "numeric", month: "short" })]);
+      }
+    } else {
+      const every = narrow ? 3 : plotW < 520 ? 2 : 1;
+      const d = new Date(from);
+      d.setDate(1);
+      d.setHours(0, 0, 0, 0);
+      for (d.setMonth(d.getMonth() + 1); d < till; d.setMonth(d.getMonth() + 1)) {
+        if (d.getMonth() % every === 0) ticks.push([d.getTime() + 15 * 864e5, d.toLocaleDateString(LOCALE, { month: "short" })]);
+      }
+    }
+    return ticks;
+  }
   function renderBill(bill) {
     var _a2;
     if (!$("bill-difference")) return;
@@ -2235,6 +2979,9 @@
       renderBill(state.live.bill);
       renderCo2(state.live.co2);
       renderHeatmap(state.live.heatmap);
+      renderAppliances(state.live.appliances);
+      renderClimate(state.live.climate);
+      renderHeatup(state.live.heatup);
       renderWater(state.live, state.history);
       renderSankeyBlock();
     }
@@ -2540,13 +3287,13 @@
     battery: "Laadniveau en vermogen van je thuisbatterij en wat hij laadde en leverde. Het saldo is wat ontladen bespaarde of opbracht min wat laden kostte; laden met zonnestroom kost de teruglevering die je misliep. Energie die aan het begin of eind van de periode nog in de batterij zit, telt niet mee. Bij vandaag en gisteren staan onder het laadniveau de geladen en ontladen kWh per uur, met het bereik en het aantal cycli; de capaciteit daarvoor is geschat uit de geladen kWh en hoe ver het laadniveau steeg.",
     batteryhistory: "Wat de batterij laadde (van zon of net) en leverde (aan huis of net), en wat dat kostte en opleverde. Waar de energie vandaan kwam, volgt uit de energiestromen van dat uur. Het saldo telt energie die aan het begin of eind van de periode nog in de batterij zit niet mee, dus op één dag valt het vaak lager uit dan over een maand. Bij Vandaag en Gisteren elke sessie met de gemiddelde prijs.",
     tiles: "De totalen van de gekozen periode uit de meterstanden in Homey Insights, vergeleken met de vorige periode tot hetzelfde moment. Zelfvoorzienend is het deel van je verbruik uit zon en batterij.",
-    prices: "De dynamische stroomprijzen van vandaag en morgen, per kwartier of uur, van Homey Energie of EnergyZero. Het goedkoopste blok is het goedkoopste aaneengesloten blok van 3 uur. Net kost nu: wat je afname van dit moment per uur kost, met een min ervoor als je teruglevert.",
+    prices: "De dynamische stroomprijzen van vandaag en morgen, per kwartier of uur, van Homey Energie of EnergyZero. Het goedkoopste blok is het goedkoopste aaneengesloten blok van 3 uur. Net kost nu: wat je afname van dit moment per uur kost, met een min ervoor als je teruglevert. De stippellijn is de verwachte zonopbrengst (alleen met Forecast.Solar), op een eigen schaal: handig om te zien of de goedkope uren samenvallen met zon.",
     gauges: "Zelfvoorzienend: deel van je verbruik uit zon en batterij. Eigen zon gebruikt: deel van je zonnestroom dat je zelf gebruikte. Netto: afname min teruglevering.",
     consumers: 'Apparaten die nu stroom gebruiken, volgens hun eigen vermogensmeting. "geschat" betekent dat Homey het verbruik schat. De rest van Huis is wat het huis meer gebruikt dan alle apparaten samen: verbruik dat niets meet, of meters die niet op hetzelfde moment bijwerken (zonnepanelen via de cloud lopen vaak een paar minuten achter). Negatief betekent dat de apparaten samen meer melden dan Huis.',
     electricity: "Boven de nul waar je stroom vandaan kwam (net, zon, batterij), eronder waar overschot heen ging (teruglevering, batterij). Uit de meterstanden van je P1-meter, zonnepanelen en batterij.",
     power: "Het vermogen door de dag in stappen van 5 minuten uit Homey Insights; het laatste stuk loopt live mee. De stippellijn is de verwachting van Forecast.Solar.",
-    sankey: 'Waar je energie vandaan kwam, via je huis naar elk apparaat met een meting; de dikte is de hoeveelheid. "Niet gemeten" is wat de apparaten samen niet verklaren.',
-    devices: "kWh per apparaat in de gekozen periode, uit hun energiemeters in Homey Insights en het rapport van Homey Energie. Het percentage is het deel van je totale verbruik.",
+    sankey: 'Waar je energie vandaan kwam, via je huis naar elk apparaat met een meting; de dikte is de hoeveelheid. "Niet gemeten" is wat de apparaten samen niet verklaren. Apparaten onder de kleinste waarde uit de instellingen (Energiestromen) staan samen als "Andere apparaten".',
+    devices: "kWh per apparaat in de gekozen periode, uit hun energiemeters in Homey Insights en het rapport van Homey Energie. Het percentage is het deel van je totale verbruik. Het bedrag is de kWh × wat een kWh van het net je in deze periode gemiddeld kostte (met belastingen); stroom van je eigen zonnepanelen telt daarin even duur mee.",
     costs: "Elke meterstand is gerekend met de prijs van dat moment. Per regel: de hoeveelheid × de gemiddelde prijs in deze periode.",
     netting: "Wat het einde van salderen op 1 januari 2027 kost, over vorig jaar (of dit jaar tot nu): per gesaldeerde kWh het verschil tussen de prijs die je nu vermijdt en wat teruglevering zonder salderen oplevert. Teruglevering boven je afname werd nooit gesaldeerd. Stroom per maand is afname min teruglevering, zonder vaste kosten, gemiddeld over dezelfde periode. Zonder thuisbatterij was wat hij laadde teruggeleverd en wat hij aan het huis gaf van het net gekomen.",
     solar: "Opbrengst van je zonnepanelen met een streepje voor de verwachting van Forecast.Solar. Prestatie = opbrengst ÷ verwachting; per kWp gebruikt het vermogen van je dakvlakken.",
@@ -2554,10 +3301,14 @@
     water: "Waterverbruik in liters uit je watermeter, en het huidige verbruik per minuut.",
     meters: "De standen van je meters, zoals op de meter zelf of je jaarafrekening: stroom per tarief uit je slimme meter, gas, water en de kWh-teller van je zonnepanelen. In Nederland is tarief 1 het daltarief en tarief 2 normaal; in België is tarief 1 dag en tarief 2 nacht.",
     batterysize: "Hoe groot een thuisbatterij moet zijn: per nacht wat het huis verbruikt terwijl de zon minder dan 200 W geeft, van de middag tot de middag erna, over de afgelopen 365 dagen. Het verbruik is wat de slimme meter afneemt plus wat de zonnepanelen leveren. Onder nul staat het zonne-overschot van een dag: wat je teruglevert en dus in een batterij kunt laden. Een batterij van een bepaalde grootte levert per nacht hooguit zijn capaciteit, hooguit wat die nacht gebruikt wordt en hooguit wat de zon die dag over had. Het vermogen is gemiddeld per meetstap van Homey (vaak een uur), dus korte pieken zoals een waterkoker vallen weg. De eerste keer haalt de app de nachten uit de dagrapporten van Homey Energy (vermogen per 5 minuten, zo ver terug als die gaan) en uit Insights, en daarna elke dag de afgelopen nacht. Elk dagrapport wordt gecontroleerd tegen zijn eigen kWh-totalen. Nachten met ontbrekende of onlogische metingen tellen niet mee: een koppeling die uit lag, een meter die bleef hangen, teruglevering terwijl de panelen niets gaven, of veel minder verbruik dan normaal. Een kort gat in het donker wordt aangevuld met het gemiddelde van die nacht. Wat een laadpaal gebruikt telt niet mee.",
-    baseload: "Het laagste verbruik van het huis afgelopen nacht tussen 1:00 en 5:00, als alleen apparaten draaien die altijd aan staan.",
+    baseload: "Wat het huis gisteren de hele dag door verbruikte: het laagste vermogen, als alleen apparaten draaien die altijd aan staan. Het verbruik is wat de slimme meter afneemt plus wat de zonnepanelen leveren, min wat een thuisbatterij laadt. Een apparaat dat de hele nacht draait, zoals een warmtepomp, telt niet mee zolang het ergens op de dag even uit staat. Daaronder staan de apparaten met een energiemeter die aan stonden op de stilste momenten van de dag, met hun gemiddelde vermogen toen: daar zit je sluipverbruik. Het stilste moment is wanneer het verbruik gisteren zo laag was (hooguit twee stukken van de dag): kijk in de Homey-app wat er toen nog meer aan stond. Apparaten zonder meter waarvoor in Homey een verbruik is ingevuld, tellen mee met dat verbruik (met ≈). Een apparaat met een eigen meter dat je bij Verbruikers in de instellingen niet laat meetellen bij Sluipverbruik, gaat er per vijf minuten af.",
     alerts: "Apparaten die langer aan staan dan normaal, hoger sluipverbruik dan de afgelopen twee weken, meters die niet reageren, een negatieve prijs terwijl je teruglevert en een kwartier boven je maandpiek.",
+    heatchart: "De temperatuur en de ingestelde temperatuur van je thermostaat, naast het elektrisch vermogen van je warmtepomp, door de dag heen (per 5 minuten, uit Homey Insights). Zo zie je wanneer de warmtepomp draait en hoe de kamer erop reageert. Bij week of maand toont het blok vandaag.",
     phases: "Stroom per fase van je slimme meter ten opzichte van je hoofdzekering; negatief is teruglevering. De grafiek toont de fasen door de dag.",
     groups: "De belasting per groep in je meterkast: het gemeten vermogen van de apparaten die je in de instellingen van de app aan de groep gaf (zonder meter: het verbruik dat in Homey is ingesteld), plus het vaste verbruik dat je invulde, als stroom (vermogen ÷ 230 V, gedeeld over de fasen van de groep) ten opzichte van de zekering. Overig is per fase wat je slimme meter meet (plus de zonnestroom op die fase, min wat de thuisbatterij er laadt) en wat de groepen niet verklaren. De balken onderaan tonen per groep hoe zwaar die door de dag belast was. Hoe lichter de kleur, hoe lager de belasting; een vast verbruik of een apparaat zonder meter geeft een balk die de hele dag doorloopt. Met A en W bovenaan kies je of de groepen in ampère of in watt staan.",
+    appliances: "Of een nieuwe koelkast of vriezer zich terugverdient. Het verbruik komt van de stekker of meter die je bij de instellingen kiest, over de afgelopen drie maanden en omgerekend naar een jaar. Met de inhoud of hoogte zoekt het blok passende modellen uit een lijst die bij de app hoort, met het verbruik van hun EU-energielabel: het zuinigste en het model dat zich het snelst terugverdient. Zonder die maten, of met een prijs of labelverbruik dat je zelf invult, rekent het met een schatting of met jouw apparaat. De besparing rekent met wat een kWh je het afgelopen jaar gemiddeld kostte.",
+    climate: "De luchtvochtigheid per ruimte van je apparaten met een vochtmeter, met de temperatuur in die ruimte. Het dauwpunt is de temperatuur waarbij die lucht water afgeeft: is het glas van je ramen kouder, dan beslaan ze. Hoe koud het glas is, schat de app uit de temperatuur binnen, de buitentemperatuur (van een buitensensor of anders van Open-Meteo) en het soort glas uit de instellingen; de randen en het kozijn zijn kouder dan het midden, daarom geldt glas dat minder dan 2 graden warmer is dan het dauwpunt al als kans op condens. Het blijft een schatting. Ventileren helpt als er buiten minder water in een kuub lucht zit dan binnen; in de winter is dat bijna altijd zo. Na een piek (douchen, koken) staat hoe lang de ruimte nodig heeft om weer droog te worden. Tik op een ruimte voor het verloop; de app bewaart zelf één waarde per uur, zodat je ook winters kunt vergelijken.",
+    heatup: "Of elke kamer op temperatuur komt. Een kamer vraagt warmte zolang de thermostaat of radiatorknop minstens 0,5 °C hoger staat dan de temperatuur in de kamer: tado en de meeste andere thermostaten geven in Homey niet door hoeveel warmte ze vragen. Het opwarmen loopt tot de kamer binnen 0,2 °C van de ingestelde temperatuur is. Per kamer staat hoe vaak hij de afgelopen 30 dagen opwarmde, hoe snel (graden per uur) en hoe vaak het langer duurde dan de uren uit de instellingen; dan kun je ook een melding krijgen. Warmt een kamer veel trager op dan de andere, dan zijn de radiatoren vaak niet goed ingeregeld (waterzijdig inregelen), zit er lucht in, of is de aanvoertemperatuur (stooklijn) van de ketel te laag voor die radiator. Tik op een kamer voor het verloop: de gekleurde stukken zijn de tijden dat hij warmte vroeg.",
     bill: "Wat je jaarafrekening wordt: de kosten van je afrekenjaar (vanaf de datum die je bij de instellingen invulde) tegen je termijnbedragen. Gemeten maanden tellen zoals gemeten; de rest van het jaar is geschat met dezelfde maand een jaar eerder. Is die er niet, dan geldt voor gas een vast deel per dag (warm water, koken) plus een deel per graaddag (verwarming), gefit op je gemeten maanden, met het weer van die maand; voor stroom je gemiddelde dag, dus met zonnepanelen valt de winter wat te laag uit. Alles gerekend met je contract uit de instellingen, inclusief vaste kosten. Salderen stopt op 1 januari 2027: geschatte maanden vanaf dan krijgen voor teruglevering alleen de terugleververgoeding, en teruglevering boven je afname tot die datum wordt niet gesaldeerd. Een welkomstbonus gaat van het bedrag af. Het blijft een schatting: de energiebelasting en je tarieven kunnen in de loop van het jaar veranderen.",
     co2: "Hoeveel CO2 er vrijkomt per kWh uit het stroomnet van jouw land, per kwartier: gemeten tot nu, de rest van de dag verwacht (lichter). Laag als er veel zon en wind is. Jouw afname vandaag is per uur je afname van het net maal de CO2 van dat uur. Bron: Energy-Charts van Fraunhofer ISE (CC BY 4.0), elk kwartier opgehaald.",
     heatmap: "Verbruik, opwek of het net per uur over de afgelopen 4 weken: elke kolom is een dag, elke rij een uur. Uit de dagrapporten van Homey Energie (per 5 minuten), vandaag uit de meterstanden, en gisteren ook als het dagrapport niet klopt. Verbruik = afname + opwek − teruglevering. Een grijze kolom is een dag zonder bruikbaar dagrapport.",
@@ -2595,7 +3346,7 @@
     return out;
   }
   function infoDetails(id) {
-    var _a2, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m;
+    var _a2, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n;
     const t = (_a2 = state.history) == null ? void 0 : _a2.totals;
     const tf = (_b = state.live) == null ? void 0 : _b.tariff;
     if (id === "costs" && (t == null ? void 0 : t.costs)) {
@@ -2683,10 +3434,15 @@
       if (!b) return "";
       const rows = [fact("Per jaar", "".concat(formatPower(b.watts), " × 8.760 h = ").concat(nf(0).format(b.yearKWh), " kWh"))];
       if (typeof b.yearCost === "number" && b.yearKWh > 0) rows.push(fact("Kost per jaar", times(nf(0).format(b.yearKWh), "kWh", b.yearCost / b.yearKWh, b.yearCost)));
-      return '<ul class="facts">'.concat(rows.join(""), "</ul>");
+      if (quietAtText(b)) rows.push(fact("Stilste moment gisteren", quietAtText(b)));
+      if (!((_m = b.devices) == null ? void 0 : _m.length)) return '<ul class="facts">'.concat(rows.join(""), "</ul>").concat(baseloadHint(b) ? '<p class="note">'.concat(baseloadHint(b), "</p>") : "");
+      const known = b.devices.reduce((sum, d) => sum + d.watts, 0);
+      const devices = b.devices.map((d) => fact(escapeHtml(d.name), baseloadPower(d, d.watts)));
+      if (b.watts - known > 0) devices.push(fact("Niet gemeten", formatPower(b.watts - known)));
+      return '<ul class="facts">'.concat(rows.join(""), '</ul><p class="note">Aan op de stilste momenten</p><ul class="facts">').concat(devices.join(""), "</ul>");
     }
     if (id === "peak") {
-      const p = (_m = state.live) == null ? void 0 : _m.peak;
+      const p = (_n = state.live) == null ? void 0 : _n.peak;
       if (!p || typeof p.peakW !== "number") return "";
       const counted = Math.max(p.peakW / 1e3, p.minKw || 0);
       const rows = [fact("Telt deze maand", "max(".concat(nf(2).format(p.peakW / 1e3), "; ").concat(nf(1).format(p.minKw || 0), ") = ").concat(nf(2).format(counted), " kW"))];
@@ -2752,10 +3508,8 @@
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") closeInfo();
   });
-  const MANUAL = "https://github.com/WNijhof/homey-energy-dashboard/blob/main/homey-app/README.md";
-  const ISSUES = "https://github.com/WNijhof/homey-energy-dashboard/issues/new";
+  const MANUAL = "handleiding";
   const MAIL_LIMIT = 1800;
-  const GITHUB_LIMIT = 7e3;
   function copyText(text) {
     if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text).catch(() => copyFallback(text));
     copyFallback(text);
@@ -2824,7 +3578,7 @@
     if (!actions || !state.options.get) return;
     const wrap = document.createElement("div");
     wrap.className = "screen-menu help-menu";
-    wrap.innerHTML = '\n      <button class="icon-button" type="button" title="Probleem melden" aria-label="Probleem melden" aria-expanded="false">\n        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5"/><path d="M12 16.5h.01"/></svg>\n      </button>\n      <div class="screen-panel" hidden>\n        <p class="screen-note">Wordt een apparaat niet gevonden of klopt er iets niet? Stuur de maker een rapport: welke apps en metingen je apparaten hebben, zonder namen, ruimtes of locatie.</p>\n        <label class="screen-row"><span>Mijn dashboard meesturen</span><input type="checkbox" data-help="snapshot"></label>\n        <button type="button" class="screen-row" data-help="mail"><span>Diagnose mailen</span><b>✉</b></button>\n        <button type="button" class="screen-row" data-help="github"><span>Delen op GitHub</span><b>↗</b></button>\n        <p class="screen-note" data-help="status"></p>\n        <textarea class="help-report" readonly hidden></textarea>\n      </div>';
+    wrap.innerHTML = '\n      <button class="icon-button" type="button" title="Probleem melden" aria-label="Probleem melden" aria-expanded="false">\n        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5.5"/><path d="M12 16.5h.01"/></svg>\n      </button>\n      <div class="screen-panel" hidden>\n        <p class="screen-note">Wordt een apparaat niet gevonden of klopt er iets niet? Stuur de maker een rapport: welke apps en metingen je apparaten hebben, zonder namen, ruimtes of locatie.</p>\n        <label class="screen-row"><span>Mijn dashboard meesturen</span><input type="checkbox" data-help="snapshot"></label>\n        <button type="button" class="screen-row" data-help="mail"><span>Diagnose mailen</span><b>✉</b></button>\n        <p class="screen-note" data-help="status"></p>\n        <p class="screen-note" data-help="address" hidden>Opent er geen mailprogramma? Mail het rapport dan zelf naar <b></b></p>\n        <textarea class="help-report" readonly hidden></textarea>\n      </div>';
     const button = wrap.querySelector("button");
     const panel = wrap.querySelector(".screen-panel");
     const status = panel.querySelector('[data-help="status"]');
@@ -2844,16 +3598,14 @@
     });
     panel.addEventListener("click", async (event) => {
       var _a2;
-      const kind = (_a2 = event.target.closest('[data-help="mail"], [data-help="github"]')) == null ? void 0 : _a2.dataset.help;
+      const kind = (_a2 = event.target.closest('[data-help="mail"]')) == null ? void 0 : _a2.dataset.help;
       if (!kind) return;
-      const tab = kind === "github" ? window.open("about:blank", "_blank") : null;
       status.textContent = "Rapport maken…";
       let shared;
       try {
         const snapshot = panel.querySelector('[data-help="snapshot"]').checked;
         shared = await state.options.get("/diagnosis-report".concat(snapshot ? "?snapshot=1" : ""));
       } catch (err) {
-        if (tab) tab.close();
         status.textContent = "Rapport maken mislukt: ".concat(err.message || err);
         return;
       }
@@ -2868,19 +3620,16 @@
       const intro = tr("Wat werkt er niet goed? (bijvoorbeeld: mijn batterij wordt niet gevonden)");
       const paste = tr("(Plak hier het rapport; het staat op je klembord.)");
       const subject = subjectOf(shared.report);
-      if (kind === "mail" && shared.email) {
+      if (shared.email) {
+        const address = panel.querySelector('[data-help="address"]');
+        address.querySelector("b").textContent = shared.email;
+        address.hidden = false;
         const compact = JSON.stringify(shared.report);
         const full = "".concat(intro, "\n\n\n").concat(compact, "\n");
         const body = encodeURIComponent(full).length < MAIL_LIMIT ? full : "".concat(intro, "\n\n\n").concat(paste, "\n");
         location.href = "mailto:".concat(shared.email, "?subject=").concat(encodeURIComponent(subject), "&body=").concat(encodeURIComponent(body));
-      } else {
-        const full = "".concat(intro, "\n\n\n```json\n").concat(pretty, "\n```\n");
-        const body = encodeURIComponent(full).length < GITHUB_LIMIT ? full : "".concat(intro, "\n\n\n").concat(paste, "\n");
-        const url = "".concat(ISSUES, "?title=").concat(encodeURIComponent(subject), "&body=").concat(encodeURIComponent(body));
-        if (tab) tab.location.href = url;
-        else window.open(url, "_blank");
       }
-      status.textContent = "Het rapport staat op je klembord. Staat het nog niet in de mail of het issue, plak het er dan in.";
+      status.textContent = "Het rapport staat op je klembord. Staat het nog niet in de mail, plak het er dan in.";
     });
     const manual = document.createElement("a");
     manual.className = "icon-button";
@@ -3059,6 +3808,9 @@
       renderBill(live.bill);
       renderCo2(live.co2);
       renderHeatmap(live.heatmap);
+      renderAppliances(live.appliances);
+      renderClimate(live.climate);
+      renderHeatup(live.heatup);
       renderWater(live, state.history);
       if (state.sankeyMode === "live") renderSankeyBlock();
       if (!live.at) addLivePower(live);
@@ -3121,6 +3873,7 @@
     renderBatteryHistory(history);
     renderPhaseChart();
     renderGroupChart();
+    renderHeatChart();
     renderTimeline();
     renderWater(state.live, history);
     if (state.live) {

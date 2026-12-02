@@ -122,6 +122,20 @@ test('stairs can be mirrored', () => {
   assert.deepStrictEqual(stairs(true).map((q) => q.z1), stairs(false).map((q) => q.z1));
 });
 
+test('straight stairs turning at the top, or at both ends, stay in their rectangle and keep going up', () => {
+  for (const [type, turns] of [['own-stairsTurnTop', 3], ['own-stairsTurnBoth', 6]]) {
+    const parts = core.furnitureParts({ type, w: 90, d: 300, h: 260 });
+    assert.ok(parts.length >= 14 && parts.length === Math.round(260 / 18.5), `${type}: ${parts.length} steps`);
+    const pts = parts.flatMap((q) => q.poly);
+    assert.ok(pts.every(([x, y]) => x >= -45.01 && x <= 45.01 && y >= -150.01 && y <= 150.01), `${type} stays inside`);
+    parts.forEach((q, i) => { if (i) assert.ok(q.z1 > parts[i - 1].z1); });
+    assert.strictEqual(parts[parts.length - 1].z1, 260);
+    // the last three steps are winders (two of them triangles), and so are the first three when it turns at both ends
+    assert.strictEqual(parts.slice(-3).filter((q) => q.poly.length === 3).length, 2);
+    if (turns === 6) assert.strictEqual(parts.slice(0, 3).filter((q) => q.poly.length === 3).length, 2);
+  }
+});
+
 test('a smoke detector always tells how it is doing', () => {
   // As the Fibaro app makes it: class sensor, smoke, heat, temperature and battery.
   const fibaro = (caps, available = true) => ({ cls: 'sensor', available, caps: { alarm_smoke: false, alarm_heat: false, measure_temperature: 20.44, measure_battery: 90, ...caps } });

@@ -475,7 +475,7 @@
         return [P(rect(x0, y0, x1, y1), 0, h, 'soft')];
       case 'car':
         return [P(rect(x0, y0, x1, y1), 15, 85, 'accent'), P(rect(x0 + 10, y0 + 120, x1 - 10, y1 - 110), 85, h, 'glass')];
-      case 'stairs': case 'stairs_l': case 'stairs_spiral': {
+      case 'stairs': case 'stairs_l': case 'stairs_spiral': case 'stairs_turn_top': case 'stairs_turn_both': {
         const steps = stairParts(item.type, w, d, h, P);
         return item.mirror ? steps.map((q) => ({ ...q, poly: q.poly.map(([x, y]) => [-x, y]).reverse() })) : steps;
       }
@@ -520,6 +520,32 @@
       const P1 = [x1, y0 + sw / 3]; const P2 = [x1 - sw / 3, y0];
       [[A, B, P1], [A, P1, C, P2], [A, P2, D]].forEach((poly, k) => parts.push(P(poly, 0, (n1 + k + 1) * rise, tone(n1 + k))));
       for (let j = 0; j < n2; j++) parts.push(P(rect(x1 - sw - (j + 1) * run2, y0, x1 - sw - j * run2, y0 + sw), 0, (n1 + 4 + j) * rise, tone(n1 + 3 + j)));
+      return parts;
+    }
+    if (type === 'stairs_turn_top' || type === 'stairs_turn_both') {
+      // Straight up from the front edge, as wide as the stairs; at the top three winders in the back of the rectangle
+      // turn a quarter to the left, so you step off at the left side. Turning at both ends: you also step on from the
+      // left side at the front, over three winders. (Mirrored for the right.)
+      const sw = Math.min(w, d / 2);
+      const bottom = type === 'stairs_turn_both';
+      const turns = bottom ? 6 : 3;
+      n = Math.max(turns + 1, n);
+      const rise = h / n;
+      const ns = n - turns;
+      const yb = bottom ? y1 - sw : y1; const yt = y0 + sw; // the straight part between these
+      const run = (yb - yt) / ns;
+      let k = 0;
+      const step = (poly) => { parts.push(P(poly, 0, (k + 1) * rise, tone(k))); k += 1; };
+      if (bottom) {
+        // around the inner corner at the left, from the left edge to the back of this square
+        const A = [x0, y1 - sw]; const BL = [x0, y1]; const BR = [x1, y1]; const TR = [x1, y1 - sw];
+        const Q1 = [x1 - sw / 3, y1]; const Q2 = [x1, y1 - sw / 3];
+        [[A, BL, Q1], [A, Q1, BR, Q2], [A, Q2, TR]].forEach(step);
+      }
+      for (let i = 0; i < ns; i++) step(rect(x0, yb - (i + 1) * run, x1, yb - i * run));
+      const A = [x0, y0 + sw]; const B = [x1, y0 + sw]; const C = [x1, y0]; const D = [x0, y0];
+      const P1 = [x1, y0 + sw / 3]; const P2 = [x1 - sw / 3, y0];
+      [[A, B, P1], [A, P1, C, P2], [A, P2, D]].forEach(step);
       return parts;
     }
     const rise = h / n; const run = d / n;

@@ -17,6 +17,11 @@ function onHomeyReady(Homey) {
     document.getElementById('homey-only').hidden = true;
     document.getElementById('homey-only-note').hidden = false;
   }
+  // The buttons at the top jump to a group of settings
+  document.querySelectorAll('[data-jump]').forEach(button => button.addEventListener('click', () => {
+    const target = document.getElementById(button.dataset.jump);
+    if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }));
   form.editPin.placeholder = __('none');
   form.accessCode.placeholder = __('none');
 
@@ -53,6 +58,8 @@ function onHomeyReady(Homey) {
   // Every change is saved by itself: the check mark at the top of Homey only closes the page,
   // so a choice made without pressing Save was lost
   let loaded = false;
+  // The water meter's reading as on the meter itself: { device, m3 } added to its counter
+  let waterOffset = null;
   let saveTimer = null;
   const autosave = () => {
     if (!loaded) return;
@@ -84,8 +91,30 @@ function onHomeyReady(Homey) {
       fillSelect(form.p1, list.devices, devices.p1, autoLabel(list.found.p1));
       fillSelect(form.boiler, list.devices, devices.boiler, autoLabel(list.found.boiler));
       fillSelect(form.thermostat, list.devices, devices.thermostat, autoLabel(list.found.thermostat));
+      fillRooms(list.devices, devices.roomsHide || [], list.found.thermostat);
+      form.thermostat.addEventListener('change', () => fillRooms(list.devices, roomsToSave(), list.found.thermostat));
       // Only devices with a water counter; one chosen before without it falls back to automatic
       fillSelect(form.water, list.devices.filter(d => d.waterMeter), devices.water, autoLabel(list.found.water));
+      // A meter that clips onto an old water meter (HomeWizard) counts from 0: the reading on the
+      // meter is entered once and the difference is kept
+      waterOffset = devices.waterOffset || null;
+      const waterMeter = () => list.devices.find(d => d.id === (form.water.value || list.found.water));
+      const showWaterReading = () => {
+        const meter = waterMeter();
+        document.getElementById('water-reading').hidden = !meter || typeof meter.waterM3 !== 'number';
+        form.waterReading.value = meter && waterOffset?.device === meter.id && typeof meter.waterM3 === 'number'
+          ? showAmount(Math.round((meter.waterM3 + waterOffset.m3) * 1000) / 1000) : '';
+      };
+      form.waterReading.addEventListener('change', () => {
+        const meter = waterMeter();
+        const typed = readAmount(form.waterReading.value);
+        if (form.waterReading.value.trim() === '') waterOffset = null;
+        else if (meter && typeof meter.waterM3 === 'number' && Number.isFinite(typed) && typed >= 0) {
+          waterOffset = { device: meter.id, m3: Math.round((typed - meter.waterM3) * 1000) / 1000 };
+        }
+      });
+      form.water.addEventListener('change', showWaterReading);
+      showWaterReading();
       form.fuseAmps.value = config.grid?.fuseAmps ?? 25;
       form.capacityTariff.value = showAmount(config.grid?.capacityTariff);
       form.capacityMin.value = config.grid?.capacityMin ?? 2.5;
@@ -94,8 +123,12 @@ function onHomeyReady(Homey) {
       fillPriceSource(config.prices || {}, list.prices);
       fillContract(list.contract, list.suppliers);
       fillForecast(config.forecast || {});
+      form.sankeyMin.value = showAmount(config.sankey?.minShare ?? 0.5);
       form.alertHours.value = config.alerts?.hours ?? 4;
       form.alertNotify.checked = Boolean(config.alerts?.notify);
+      fillAlertSkip(list.devices, config.alerts?.skip || [], list.found);
+      fillClimate(config.climate || {}, list);
+      fillHeatup(config.heatup || {}, list);
       fillChecks('heating-list', 'heating', list.devices, devices.heating || [],
         d => d.class === 'heatpump' || d.class === 'boiler' || d.heatPump || /warmtepomp|heat|cv|ketel/i.test(d.name),
         __('noHeating'));
@@ -106,14 +139,17 @@ function onHomeyReady(Homey) {
       fillGroups(config.groups || [], list.devices, config.groupsSolarPhases, config.groupsBatteryPhases, config.groupsExtra);
       document.getElementById('group-battery').hidden = !list.found.batteries.length;
 
-      fillChecks('solar-list', 'solar', list.devices, devices.solar || [],
+      fillChecks('solar-list', 'solar', list.devices.filter(d => !d.forecast), devices.solar || [],
         d => d.class === 'solarpanel' || /solar|zon|omvormer|inverter|pv/i.test(d.name),
         __('noSolar'));
       fillChecks('battery-list', 'batteries', list.devices, devices.batteries || [],
-        d => d.class === 'battery' || /batter|zendure|solarflow|accu/i.test(d.name),
+        // A Power by the Hour summary (Σ) of a battery copies its readings: only listed when ticked (forum NL #169)
+        d => !d.copy && (d.class === 'battery' || d.battery || /batter|zendure|solarflow|accu|ecoflow|marstek|anker|solix|sessy|indevolt/i.test(d.name)),
         __('noBattery'));
       form.invertPower.checked = Boolean(config.battery?.invertPower);
       fillCount(list.devices, devices.count || {});
+      fillBaseloadSkip(list.devices, devices.baseloadSkip || [], list.found);
+      fillAppliances(config.appliances || [], list.devices);
 
       const boiler = { ...DEFAULT_BOILER, ...config.boiler };
       BOILER_FIELDS.forEach(key => { form[key].value = key === 'coldWaterTemp' && boiler[key] === 10 ? '' : boiler[key] ?? ''; });
@@ -130,9 +166,20 @@ function onHomeyReady(Homey) {
       if (boiler.valve || boiler.tapCheck) document.querySelector('details.extras').open = true;
       const fillSensors = () => {
         const id = form.boiler.value || list.found.boiler;
-        const temps = list.devices.find(d => d.id === id)?.temps || [];
+        const device = list.devices.find(d => d.id === id);
+        const temps = device?.temps || [];
+        // The title the app gave a sensor and its reading now (which one is the top of the tank?),
+        // with the id when there is no title or two sensors share one
+        const info = Object.fromEntries((device?.tempInfo || []).map(t => [t.id, t]));
+        const titles = temps.map(t => info[t]?.title).filter(Boolean);
+        const label = t => {
+          const code = t.replace('measure_temperature', 'temperature');
+          const { title, value } = info[t] || {};
+          const name = title ? (titles.indexOf(title) !== titles.lastIndexOf(title) ? `${title} (${code})` : title) : code;
+          return typeof value === 'number' ? `${name} · ${value.toLocaleString(document.documentElement.lang || undefined)} °C` : name;
+        };
         const options = (first, selected) => `<option value="">${escapeText(__('automatic'))}</option>${first}`
-          + temps.map(t => `<option value="${t}" ${t === selected ? 'selected' : ''}>${escapeText(t.replace('measure_temperature', 'temperature'))}</option>`).join('');
+          + temps.map(t => `<option value="${t}" ${t === selected ? 'selected' : ''}>${escapeText(label(t))}</option>`).join('');
         form.topSensor.innerHTML = options('', boiler.topSensor);
         form.bottomSensor.innerHTML = options(`<option value="none" ${boiler.bottomSensor === 'none' ? 'selected' : ''}>${escapeText(__('boilerNoBottom'))}</option>`, boiler.bottomSensor);
       };
@@ -160,18 +207,25 @@ function onHomeyReady(Homey) {
           batteries: checkedValues('batteries'),
           heating: checkedValues('heating'),
           thermostat: form.thermostat.value,
+          roomsHide: roomsToSave(),
           evChargers: checkedValues('evChargers'),
           water: form.water.value,
+          waterOffset,
           count: countToSave(),
+          baseloadSkip: checkedValues('baseloadSkip'),
         },
         grid: { fuseAmps: number('fuseAmps') ?? 25, capacityTariff: number('capacityTariff') ?? null, capacityMin: number('capacityMin') ?? 2.5 },
         prices: { source: form.priceSource.value, chosen: true, currency: form.currency.value === 'auto' ? '' : form.currency.value },
         contract: contractToSave(number),
         forecast: forecastToSave(),
-        alerts: { hours: number('alertHours') ?? 4, notify: form.alertNotify.checked },
+        sankey: { minShare: Number.isFinite(number('sankeyMin')) ? Math.min(50, Math.max(0.5, number('sankeyMin'))) : 0.5 },
+        alerts: { hours: number('alertHours') ?? 4, notify: form.alertNotify.checked, skip: checkedValues('alertSkip') },
+        climate: climateToSave(number),
+        heatup: heatupToSave(number),
         layout: layoutToSave(),
         groups: groupsToSave(),
         groupsExtra: extrasToSave(),
+        appliances: appliancesToSave(),
         groupsSolarPhases: phasesFrom(form.groupsSolarPhases.value),
         groupsBatteryPhases: phasesFrom(form.groupsBatteryPhases.value),
         battery: { invertPower: form.invertPower.checked },
@@ -610,6 +664,8 @@ function onHomeyReady(Homey) {
     const link = document.getElementById('dashboard-url');
     link.textContent = info.dashboardUrl;
     link.href = info.dashboardUrl;
+    // The manual is served by the dashboard itself (the GitHub repo is private)
+    document.getElementById('manual-url').href = `${String(info.dashboardUrl).replace(/\/+$/, '')}/handleiding`;
     const status = document.getElementById('server-status');
     const reason = info.server.reason === 'portInUse' ? __('portInUse', { port: info.server.port }) : info.server.message || '';
     status.textContent = info.server.running ? __('serverRunning') : `${__('serverStopped')} ${reason}`;
@@ -701,6 +757,79 @@ function onHomeyReady(Homey) {
       .join('') || `<span class="muted">${escapeText(emptyText)}</span>`;
   }
 
+  // ---------- Fridges and freezers, for the block Replace appliance ----------
+
+  const MAX_APPLIANCES = 8;
+  const APPLIANCE_TYPES = ['combi', 'fridge', 'freezer'];
+  const APPLIANCE_FITS = ['free', 'builtin'];
+  let appliances = [];
+  let applianceDevices = [];
+  let applianceSensors = [];
+
+  function applianceRow(a, i) {
+    const option = (value, name, selected) => `<option value="${escapeText(value)}" ${value === selected ? 'selected' : ''}>${escapeText(name)}</option>`;
+    const amount = (field, label, value, max) => `<label><span>${escapeText(__(label))}</span> <input data-appliance-field="${field}" type="number" min="1" max="${max}" step="1" value="${value ?? ''}"></label>`;
+    return `
+      <div class="plane" data-appliance="${i}">
+        <label><span>${escapeText(__('applianceDevice'))}</span> <select data-appliance-field="device">${applianceDevices.map(d => option(d.id, d.name, a.device)).join('')}</select></label>
+        <label><span>${escapeText(__('applianceType'))}</span> <select data-appliance-field="type">${APPLIANCE_TYPES.map(t => option(t, __(`applianceType_${t}`), a.type)).join('')}</select></label>
+        <label><span>${escapeText(__('applianceSensor'))}</span> <select data-appliance-field="sensor">${option('', __('automatic'), a.sensor || '')}${applianceSensors.map(d => option(d.id, d.name, a.sensor)).join('')}</select></label>
+        <label><span>${escapeText(__('applianceFit'))}</span> <select data-appliance-field="fit">${APPLIANCE_FITS.map(f => option(f, __(`applianceFit_${f}`), a.fit || 'free')).join('')}</select></label>
+        ${amount('liters', 'applianceLiters', a.liters, 1000)}
+        ${amount('height', 'applianceHeight', a.height, 250)}
+        ${amount('price', 'appliancePrice', a.price, 100000)}
+        ${amount('newKwh', 'applianceNewKwh', a.newKwh, 2000)}
+        <p><span></span><button type="button" class="link" data-remove-appliance="${i}">${escapeText(__('removeExtra'))}</button></p>
+      </div>`;
+  }
+
+  function renderAppliances() {
+    const box = document.getElementById('appliances');
+    box.innerHTML = applianceDevices.length ? appliances.map(applianceRow).join('') : `<p class="muted">${escapeText(__('noApplianceDevices'))}</p>`;
+    document.getElementById('appliance-add').hidden = !applianceDevices.length || appliances.length >= MAX_APPLIANCES;
+  }
+
+  function readAppliances() {
+    document.querySelectorAll('#appliances [data-appliance]').forEach(el => {
+      const a = appliances[Number(el.dataset.appliance)];
+      el.querySelectorAll('[data-appliance-field]').forEach(input => {
+        const field = input.dataset.applianceField;
+        a[field] = input.tagName === 'SELECT' ? input.value : Math.round(Number(input.value)) || null;
+      });
+    });
+  }
+
+  function appliancesToSave() {
+    readAppliances();
+    return appliances.filter(a => a.device);
+  }
+
+  function fillAppliances(saved, devices) {
+    // A device that only has an estimate from Homey measures nothing; one already chosen stays listed
+    const chosen = new Set(saved.map(a => a.device));
+    applianceDevices = devices.filter(d => chosen.has(d.id) || ((d.power || d.meter) && !d.copy && !d.gridMeter));
+    applianceSensors = devices.filter(d => (d.temps || []).length);
+    appliances = saved.map(a => ({ ...a }));
+    renderAppliances();
+    document.getElementById('appliance-add').onclick = () => {
+      readAppliances();
+      if (appliances.length < MAX_APPLIANCES) {
+        const free = applianceDevices.find(d => !appliances.some(a => a.device === d.id)) || applianceDevices[0];
+        appliances.push({ device: free.id, type: /freezer/.test(free.class) || /vriez|freez/i.test(free.name) ? 'freezer' : 'combi', sensor: '', fit: 'free', liters: null, height: null, price: null, newKwh: null });
+      }
+      renderAppliances();
+      autosave();
+    };
+    document.getElementById('appliances').onclick = event => {
+      const remove = event.target.closest('[data-remove-appliance]');
+      if (!remove) return;
+      readAppliances();
+      appliances.splice(Number(remove.dataset.removeAppliance), 1);
+      renderAppliances();
+      autosave();
+    };
+  }
+
   // Consumers: devices the dashboard leaves out by itself can be counted anyway (with the reason
   // they are left out), and counted devices can be left out (folded away, the list is long)
   function fillCount(devices, count) {
@@ -714,6 +843,145 @@ function onHomeyReady(Homey) {
       .filter(d => d.consumer === 'counted')
       .map(d => row(d, 'countExclude'))
       .join('');
+  }
+
+  // Devices with a meter of their own that standby use leaves out (a heat pump, forum NL #173): any
+  // device with a power or kWh meter, also one excluded from Energy in Homey
+  function fillBaseloadSkip(devices, skip, found) {
+    const sources = new Set([found.p1, ...found.solar, ...found.batteries]);
+    document.getElementById('baseload-skip').innerHTML = devices
+      .filter(d => skip.includes(d.id) || ((d.power || d.meter || d.heatPump) && !d.gridMeter && !d.copy && !d.battery && !sources.has(d.id)))
+      .map(d => `<label class="check"><input type="checkbox" name="baseloadSkip" value="${d.id}" ${skip.includes(d.id) ? 'checked' : ''}> ${escapeText(d.name)}</label>`)
+      .join('') || `<span class="muted">${escapeText(__('noAlertDevices'))}</span>`;
+    document.getElementById('baseload-skip-box').open = skip.length > 0;
+  }
+
+  // Devices that are on for hours by design (a ventilation unit) can be left out of the "on for hours" warning
+  // (devices that run for hours by design are never warned about: see SKIP_CLASSES in lib/alerts.js)
+  function fillAlertSkip(devices, skip, found) {
+    const never = new Set(['heatpump', 'boiler', 'evcharger', 'battery', 'solarpanel', 'thermostat', 'car', 'vehicle']);
+    const known = new Set([found.p1, found.boiler, found.thermostat, ...found.solar, ...found.batteries, ...found.heating, ...found.evChargers]);
+    document.getElementById('alert-skip').innerHTML = devices
+      .filter(d => skip.includes(d.id) || (d.power && !d.gridMeter && !d.copy && !never.has(d.class) && !known.has(d.id)))
+      .map(d => `<label class="check"><input type="checkbox" name="alertSkip" value="${d.id}" ${skip.includes(d.id) ? 'checked' : ''}> ${escapeText(d.name)}</label>`)
+      .join('') || `<span class="muted">${escapeText(__('noAlertDevices'))}</span>`;
+    document.getElementById('alert-skip-box').open = skip.length > 0;
+  }
+
+  // ---------- Humidity and condensation ----------
+
+  // The glass of the windows decides how cold the pane gets; each room can have its own glass and
+  // limit. Only what differs from the house is saved per room, and rooms not listed now (a sensor
+  // that is gone for a while) keep what was saved for them.
+  const GLAZING = ['single', 'double', 'hr', 'hrpp', 'triple'];
+  const DEFAULT_CLIMATE = { glazing: 'hrpp', limit: 70, notify: false, outdoor: '' };
+  const clampLimit = value => (Number.isFinite(value) ? Math.min(99, Math.max(30, Math.round(value))) : null);
+  let climateRooms = [];
+  let climateSaved = {};
+
+  function fillClimate(saved, list) {
+    const climate = { ...DEFAULT_CLIMATE, ...saved };
+    climateSaved = saved.rooms && typeof saved.rooms === 'object' ? { ...saved.rooms } : {};
+    const option = (value, label, selected) => `<option value="${escapeText(value)}" ${value === selected ? 'selected' : ''}>${escapeText(label)}</option>`;
+    form.climateGlazing.innerHTML = GLAZING.map(g => option(g, __(`climateGlazing_${g}`), GLAZING.includes(climate.glazing) ? climate.glazing : DEFAULT_CLIMATE.glazing)).join('');
+    form.climateLimit.value = clampLimit(Number(climate.limit)) ?? DEFAULT_CLIMATE.limit;
+    form.climateNotify.checked = Boolean(climate.notify);
+
+    // Outdoor sensor: automatic (an outdoor sensor found by its name or room, else the weather
+    // service), or any device with a temperature, the ones that look like outdoor sensors first
+    const devices = Array.isArray(list.devices) ? list.devices : [];
+    const found = list.found?.outdoor && devices.find(d => d.id === list.found.outdoor);
+    const temps = devices.filter(d => (d.temps || []).includes('measure_temperature') || d.id === climate.outdoor);
+    const sorted = [...temps.filter(d => d.outdoor), ...temps.filter(d => !d.outdoor)];
+    form.climateOutdoor.innerHTML = option('', found ? `${__('automatic')} (${found.name})` : __('climateOutdoorAuto'), climate.outdoor || '')
+      + sorted.map(d => option(d.id, d.name, climate.outdoor)).join('');
+
+    climateRooms = Array.isArray(list.climateRooms) ? list.climateRooms : [];
+    renderClimateRooms();
+    form.climateLimit.addEventListener('input', () => {
+      document.querySelectorAll('#climate-rooms [data-climate-field="limit"]').forEach(input => { input.placeholder = form.climateLimit.value; });
+    });
+  }
+
+  function renderClimateRooms() {
+    const box = document.getElementById('climate-rooms');
+    const option = (value, label, selected) => `<option value="${escapeText(value)}" ${value === selected ? 'selected' : ''}>${escapeText(label)}</option>`;
+    box.innerHTML = climateRooms.map(room => {
+      const own = climateSaved[room.id] || {};
+      const sensors = (room.sensors || []).join(', ');
+      return `
+        <div class="plane" data-climate-room="${escapeText(room.id)}">
+          <label class="check-row"><span>${escapeText(room.name)}${sensors ? `<br><small class="muted">${escapeText(sensors)}</small>` : ''}</span> <input type="checkbox" data-climate-field="show" ${own.hide || room.hide ? '' : 'checked'}></label>
+          <label><span>${escapeText(__('climateRoomLimit'))}</span> <input data-climate-field="limit" type="number" min="30" max="99" step="1" placeholder="${escapeText(form.climateLimit.value)}" value="${own.limit ?? ''}"></label>
+          <label><span>${escapeText(__('climateRoomGlazing'))}</span> <select data-climate-field="glazing">${option('', __('climateGlazingHouse'), own.glazing || '')}${GLAZING.map(g => option(g, __(`climateGlazing_${g}`), own.glazing || '')).join('')}</select></label>
+        </div>`;
+    }).join('');
+    document.getElementById('climate-rooms-box').hidden = !climateRooms.length;
+    document.getElementById('climate-none').hidden = climateRooms.length > 0;
+    document.getElementById('climate-rooms-box').open = climateRooms.some(room => {
+      const own = climateSaved[room.id] || {};
+      return own.hide || own.limit || own.glazing || room.hide;
+    });
+  }
+
+  function climateToSave(number) {
+    const rooms = { ...climateSaved };
+    document.querySelectorAll('#climate-rooms [data-climate-room]').forEach(el => {
+      const field = name => el.querySelector(`[data-climate-field="${name}"]`);
+      const own = {};
+      if (!field('show').checked) own.hide = true;
+      const limit = field('limit').value === '' ? null : clampLimit(Number(field('limit').value));
+      if (limit !== null) own.limit = limit;
+      if (GLAZING.includes(field('glazing').value)) own.glazing = field('glazing').value;
+      if (Object.keys(own).length) rooms[el.dataset.climateRoom] = own;
+      else delete rooms[el.dataset.climateRoom];
+    });
+    climateSaved = rooms;
+    return {
+      glazing: GLAZING.includes(form.climateGlazing.value) ? form.climateGlazing.value : DEFAULT_CLIMATE.glazing,
+      limit: clampLimit(number('climateLimit')) ?? DEFAULT_CLIMATE.limit,
+      notify: form.climateNotify.checked,
+      outdoor: form.climateOutdoor.value,
+      rooms,
+    };
+  }
+
+  // ---------- Rooms warming up ----------
+
+  const DEFAULT_HEATUP = { hours: 2, notify: false };
+  const clampHours = value => (Number.isFinite(value) ? Math.min(12, Math.max(1, value)) : null);
+
+  function fillHeatup(saved, list) {
+    const heatup = { ...DEFAULT_HEATUP, ...saved };
+    form.heatupHours.value = clampHours(Number(heatup.hours)) ?? DEFAULT_HEATUP.hours;
+    form.heatupNotify.checked = Boolean(heatup.notify);
+    const rooms = Array.isArray(list.heatupRooms) ? list.heatupRooms : [];
+    document.getElementById('heatup-rooms').textContent = rooms.length
+      ? __('heatupRoomsList', { rooms: rooms.map(r => r.name).join(', ') })
+      : __('heatupNoRooms');
+  }
+
+  function heatupToSave(number) {
+    return { hours: clampHours(number('heatupHours')) ?? DEFAULT_HEATUP.hours, notify: form.heatupNotify.checked };
+  }
+
+  // Rooms in the Heating block: every thermostat or radiator valve besides the main thermostat,
+  // ticked when shown; the ones not ticked are saved as left out
+  let roomDevices = [];
+  function fillRooms(devices, hide, foundThermostat) {
+    const main = form.thermostat.value || foundThermostat;
+    roomDevices = devices.filter(d => d.class === 'thermostat' && (d.temps || []).includes('measure_temperature') && d.id !== main);
+    document.getElementById('rooms-list').innerHTML = roomDevices
+      .map(d => `<label class="check"><input type="checkbox" name="roomShow" value="${d.id}" ${hide.includes(d.id) ? '' : 'checked'}> ${escapeText(d.name)}</label>`)
+      .join('');
+    // Without other thermostats or radiator valves there is nothing to choose
+    document.getElementById('rooms-box').hidden = !roomDevices.length;
+    document.getElementById('rooms-box').open = hide.length > 0;
+  }
+
+  function roomsToSave() {
+    const shown = new Set(checkedValues('roomShow'));
+    return roomDevices.filter(d => !shown.has(d.id)).map(d => d.id);
   }
 
   function countToSave() {
@@ -841,13 +1109,11 @@ function onHomeyReady(Homey) {
   // ---------- Share diagnosis ----------
 
   // Sharing makes the report, shows it below the buttons, copies it and opens an e-mail to the
-  // developer (the default, no account needed) or a GitHub issue, with the report filled in when
-  // it fits in the address; otherwise the user pastes it from the clipboard. Nothing is sent
-  // until the user sends the e-mail or submits the issue, where they see the report too.
-  const ISSUES = 'https://github.com/WNijhof/homey-energy-dashboard/issues/new';
-  // Mail programs cut off long mailto addresses, GitHub allows more
+  // developer (no account needed), with the report filled in when it fits in the address;
+  // otherwise the user pastes it from the clipboard. Nothing is sent until the user sends the
+  // e-mail, where they see the report too. (The GitHub repo is private since 2026-11-16.)
+  // Mail programs cut off long mailto addresses
   const MAIL_LIMIT = 1800;
-  const GITHUB_LIMIT = 7000;
   const shareStatus = document.getElementById('share-status');
   const reportBox = document.getElementById('share-report');
   let shared = null;
@@ -885,8 +1151,8 @@ function onHomeyReady(Homey) {
     return __('shareIssueTitle', { apps: apps.join(', ') || r.version });
   }
 
-  function open(url) {
-    shareStatus.textContent = __('shareCopied');
+  function open(url, note) {
+    shareStatus.textContent = note ? `${__('shareCopied')} ${note}` : __('shareCopied');
     if (Homey.openURL) Homey.openURL(url);
     else window.open(url, '_blank');
   }
@@ -894,25 +1160,17 @@ function onHomeyReady(Homey) {
   document.getElementById('share-mail').onclick = async () => {
     if (!await makeReport()) return;
     await copyReport();
-    // Without a contact address in the manifest, GitHub is the way
+    // Without a contact address in the manifest the report stays on the clipboard
     if (!shared.email) {
-      document.getElementById('share-github').onclick(false);
+      shareStatus.textContent = __('shareCopied');
       return;
     }
     // Without spaces the report takes less room, so more often fits in the mail itself
     const compact = JSON.stringify(shared.report);
     const full = `${__('shareIssueIntro')}\n\n\n${compact}\n`;
     const body = encodeURIComponent(full).length < MAIL_LIMIT ? full : `${__('shareIssueIntro')}\n\n\n${__('sharePaste')}\n`;
-    open(`mailto:${shared.email}?subject=${encodeURIComponent(subject())}&body=${encodeURIComponent(body)}`);
-  };
-
-  // A click makes a new report; from the e-mail button (fresh = false) it is already made
-  document.getElementById('share-github').onclick = async fresh => {
-    if (fresh !== false && !await makeReport()) return;
-    await copyReport();
-    const full = `${__('shareIssueIntro')}\n\n\n\`\`\`json\n${reportBox.value}\n\`\`\`\n`;
-    const body = encodeURIComponent(full).length < GITHUB_LIMIT ? full : `${__('shareIssueIntro')}\n\n\n${__('sharePaste')}\n`;
-    open(`${ISSUES}?title=${encodeURIComponent(subject())}&body=${encodeURIComponent(body)}`);
+    // Where mailto opens the wrong program (or none), the address to mail the report to by hand
+    open(`mailto:${shared.email}?subject=${encodeURIComponent(subject())}&body=${encodeURIComponent(body)}`, __('shareMailTo', { email: shared.email }));
   };
 
   function escapeText(text) {

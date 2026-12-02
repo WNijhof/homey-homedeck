@@ -3,7 +3,10 @@
 
 const { TAX_REDUCTION, ENERGY_TAX } = require('../lib/energy/tariffs');
 const { co2Summary } = require('../lib/energy/co2');
+const { applianceSummary } = require('../lib/energy/appliances');
 const { dayKey } = require('../lib/energy/weather');
+const climate = require('../lib/energy/climate');
+const { HeatupTracker, heatupSummary, heatupSpans } = require('../lib/energy/heatup');
 
 // A mild Dutch year: about 3 °C in January and 18 °C in July
 function demoTemperature(date) {
@@ -11,7 +14,7 @@ function demoTemperature(date) {
   const day = (date - start) / 86400000;
   return 10.5 - 7.5 * Math.cos(2 * Math.PI * (day - 15) / 365);
 }
-const { PERIODS, degreeDayBuckets, makeBuckets, summarize, allocateFlows, buildPowerCurve, showerMinutes, boilerStatus, assumptions, resolveLayout, buildSankey, liveTotals, batteryAdvice, heatDates } = require('../lib/energy/energy');
+const { PERIODS, degreeDayBuckets, makeBuckets, summarize, allocateFlows, buildPowerCurve, showerMinutes, boilerStatus, assumptions, resolveLayout, buildSankey, sankeyMinShare, liveTotals, batteryAdvice, heatDates } = require('../lib/energy/energy');
 
 // Fake but plausible data, so the dashboard can be tried without a Homey connection
 
@@ -225,6 +228,7 @@ function live(cfg, at = null) {
     sankey: buildSankey(
       liveTotals({ solarW, gridW, batteryW, homeW, flows }),
       consumers.map(d => ({ id: d.id, name: d.name, value: d.watts, estimated: d.estimated })),
+      sankeyMinShare(cfg),
     ),
     peak: demoPeak(now, current, cfg),
     devices: {
@@ -286,6 +290,11 @@ function live(cfg, at = null) {
       });
       return { groups, phases: [{ phase: 1, watts: 3380, rest: 145 }, { phase: 2, watts: 1710, rest: 90 }, { phase: 3, watts: 310, rest: 175 }] };
     })(),
+    appliances: applianceSummary([
+      { name: 'Koelkast', type: 'combi', liters: 300, kWh: 41, days: 45, roomTemp: 20.6 },
+      { name: 'Vriezer garage', type: 'freezer', liters: 200, kWh: 30, days: 60 },
+      { name: 'Koelkast bijkeuken', type: 'fridge', kWh: 2, days: 9 },
+    ], { price: 0.29, solar: true }),
     batterysize: (() => {
       // The last half year measured, the half year before modelled, as on a Homey with a month
       // of day reports and a meter export from the spring
@@ -303,6 +312,22 @@ function live(cfg, at = null) {
       watts: 186,
       yearKWh: 186 * 24 * 365 / 1000,
       yearCost: 186 * 24 * 365 / 1000 * 0.27,
+      devices: [
+        { name: 'Netwerkkast', watts: 38, spans: [38, 38] },
+        { name: 'Vriezer garage', watts: 21, spans: [4, 62] },
+        { name: 'Warmtepomp', watts: 14, spans: [28, 0] },
+        { name: 'Tv-meubel', watts: 9, spans: [9, 9] },
+        { name: 'Deurbel', watts: 4, spans: [4, 4], estimated: true },
+        { name: 'Koelkast', watts: 6, spans: [0, 14] },
+      ],
+      deviceCheck: { metered: 9, read: 9, on: 5 },
+      // Yesterday's quietest stretches: in the small hours and a short one in the afternoon
+      quietAt: [[3, 10, 4, 5], [14, 20, 14, 40]].map(([h1, m1, h2, m2]) => {
+        const day = new Date(now);
+        day.setHours(0, 0, 0, 0);
+        day.setDate(day.getDate() - 1);
+        return { from: new Date(day.getTime() + (h1 * 60 + m1) * 60000).toISOString(), to: new Date(day.getTime() + (h2 * 60 + m2) * 60000).toISOString(), watts: h1 < 6 ? 171 : 203 };
+      }),
     },
     boiler: {
       name: 'Lydos Hybrid',
@@ -317,6 +342,8 @@ function live(cfg, at = null) {
       status: boilerStatus(temperature, cfg.boiler),
       assumptions: assumptions(cfg.boiler),
     },
+    climate: demoClimate(now),
+    heatup: demoHeatup(now),
     updated: now.toISOString(),
   };
 }
@@ -491,6 +518,7 @@ function history(period, cfg) {
   }
   series.degreeDays = degreeDayBuckets(period, buckets, temps, now);
   const summary = summarize(period, buckets, series, costs, {
+    minShare: sankeyMinShare(cfg),
     demo: true,
     boilerTemperature: boilerTemperatureSeries,
     batterySoc: kind === 'hour' ? {
@@ -504,8 +532,11 @@ function history(period, cfg) {
     available: { solar: true, gas: true, heating: true, ev: true, water: true },
   });
   summary.batteryEarnings = battery;
+  const t = summary.totals;
+  summary.devicePrice = typeof t.costs?.import === 'number' && t.import >= 0.5 ? t.costs.import / t.import : null;
   summary.batteryHistory = demoBatteryHistory(kind === 'hour' ? dayOf(buckets[0].start) : null, battery);
   if (kind === 'hour') summary.phaseHistory = demoPhases(dayOf(buckets[0].start), buckets[0].start);
+  if (kind === 'hour') summary.heatChart = demoHeatChart(dayOf(buckets[0].start), buckets[0].start);
   if (kind === 'hour') summary.groupLoad = demoGroupLoad(cfg, buckets[0].start);
   return summary;
 }
@@ -551,6 +582,30 @@ function demoPhases(steps, start) {
     return [Math.round(amps * 10) / 10, Math.round(amps * 10) / 10];
   });
   return { start: start.toISOString(), step: 300, unit: 'A', phases: [1, 2, 3].map(phase => ({ phase, values: values(phase) })) };
+}
+
+// The thermostat against the heat pump through the day in steps of 5 minutes: the setpoint is
+// raised for the morning and the evening, the room follows it slowly while the heat pump works
+function demoHeatChart(steps, start) {
+  const setpoint = hour => (hour >= 6 && hour < 9 ? 20.5 : hour >= 9 && hour < 16 ? 19 : hour >= 16 && hour < 22 ? 20.5 : 17);
+  let room = 17.6;
+  const target = [];
+  const temperature = [];
+  const watts = [];
+  for (const s of steps) {
+    const wanted = setpoint(s.t.getHours() + s.t.getMinutes() / 60);
+    room += (wanted - room) * 0.09 + (s.heating > 600 ? 0.04 : -0.02);
+    for (let k = 0; k < 2; k++) {
+      target.push(wanted);
+      temperature.push(Math.round(room * 10) / 10);
+      watts.push(Math.round(s.heating));
+    }
+  }
+  const kWh = watts.reduce((sum, v) => sum + v, 0) * (300 / 3600) / 1000;
+  return {
+    start: start.toISOString(), step: 300, name: 'Thermostaat woonkamer', pumps: ['Hybride warmtepomp'],
+    watts, temperature, target, kWh: Math.round(kWh * 100) / 100,
+  };
 }
 
 // The load of the demo circuits through the day (% of the fuse): cooking around dinner, the
@@ -611,4 +666,135 @@ function forecastLog() {
   return log;
 }
 
-module.exports = { live, history, forecast, forecastLog, heatmap, co2 };
+// ---------- Humidity and rooms warming up ----------
+
+const DEMO_HOUR = 3600000;
+// Outdoor air: the day's mean of the mild year, colder at night, damp
+function demoOutdoor(t) {
+  const date = new Date(t);
+  const h = date.getHours() + date.getMinutes() / 60;
+  return { temp: demoTemperature(date) - 3 - 2.5 * Math.cos(2 * Math.PI * (h - 3) / 24), rh: 86 + 6 * Math.cos(2 * Math.PI * (h - 4) / 24) };
+}
+
+// Three rooms with a humidity sensor: a living room with cooking in the evening, a bathroom with a
+// shower in the morning and in the evening, a bedroom that gets damp at night
+const DEMO_ROOMS = [
+  { id: 'zone-woonkamer', name: 'Woonkamer', glazing: 'hrpp', sensors: ['tado Slimme Thermostaat'] },
+  { id: 'zone-badkamer', name: 'Badkamer', glazing: 'double', sensors: ['Badkamer sensor'] },
+  { id: 'zone-slaapkamer', name: 'Slaapkamer', glazing: 'double', sensors: ['Slaapkamer sensor'] },
+];
+const bump = (h, at, height, minutes) => (h >= at && h < at + minutes / 60 * 3 ? height * Math.exp(-(h - at) * 60 / minutes) : 0);
+function demoRoomAir(id, t) {
+  const date = new Date(t);
+  const h = date.getHours() + date.getMinutes() / 60;
+  const day = Math.floor(t / 86400000);
+  const wobble = 2 * Math.sin(day * 1.7);
+  if (id === 'zone-badkamer') {
+    return { temp: 20 + (h > 6.5 && h < 8 ? 1.5 : 0), rh: 63 + wobble + bump(h, 7.2, 27, 25) + bump(h, 21.5, 24, 30) };
+  }
+  if (id === 'zone-slaapkamer') {
+    return { temp: 16.5 + (h > 21 ? 1 : 0), rh: 64 + wobble + (h < 7 ? 3 + h : h > 22 ? (h - 22) * 2 : 0) };
+  }
+  return { temp: h > 7 && h < 23 ? 20.3 : 18.2, rh: 57 + wobble + bump(h, 18, 9, 60) };
+}
+
+function demoClimateRooms(now) {
+  return DEMO_ROOMS.map(r => {
+    const air = demoRoomAir(r.id, now);
+    return { ...r, humidity: Math.round(air.rh), temperature: Math.round(air.temp * 10) / 10, limit: 70, sensors: r.sensors.map(name => ({ id: name, name })) };
+  });
+}
+
+function demoClimate(nowDate = new Date()) {
+  const now = nowDate.getTime();
+  const o = demoOutdoor(now);
+  const outdoor = { source: 'weather', name: null, temperature: o.temp, humidity: o.rh };
+  const rooms = demoClimateRooms(now).map(r => ({ ...r, status: climate.roomStatus(r, outdoor) }));
+  // Peaks of the last days, from readings every 5 minutes
+  const peaks = {};
+  for (const r of DEMO_ROOMS) {
+    const entries = [];
+    for (let t = now - 3 * 86400000; t <= now; t += 300000) entries.push({ t, v: Math.round(demoRoomAir(r.id, t).rh) });
+    peaks[r.id] = climate.findPeaks(entries);
+  }
+  return climate.climateSummary(rooms, outdoor, peaks, now);
+}
+
+// Rooms warming up: a simple room (heat in minus loss to outside). The living room's radiators give
+// too little, so on cold days it never reaches its setpoint; the others warm quickly.
+const DEMO_THERMOSTATS = [
+  { id: 'th-woonkamer', name: 'Woonkamer', heat: 2.0, day: 20.5, night: 16 },
+  { id: 'th-slaapkamer', name: 'Slaapkamer', heat: 3.6, day: 17, night: 15, from: 21, till: 23.5 },
+  { id: 'th-badkamer', name: 'Badkamer', heat: 5.5, day: 21, night: 16, from: 6, till: 8.5 },
+  { id: 'th-werkkamer', name: 'Werkkamer', heat: 4.2, day: 19, night: 15.5, from: 7.5, till: 17 },
+];
+const LOSS = 0.12;
+let demoHeatCache = null;
+function demoHeatRun(now) {
+  if (demoHeatCache && now - demoHeatCache.at < 5 * 60000) return demoHeatCache;
+  const step = 5 * 60000;
+  const start = Math.floor((now - 30 * 86400000) / step) * step;
+  const tracker = new HeatupTracker();
+  const series = {};
+  for (const th of DEMO_THERMOSTATS) {
+    let temp = th.night;
+    const points = [];
+    for (let t = start; t <= now; t += step) {
+      const date = new Date(t);
+      const h = date.getHours() + date.getMinutes() / 60;
+      const target = h >= (th.from ?? 6.5) && h < (th.till ?? 22.5) ? th.day : th.night;
+      const out = demoOutdoor(t).temp;
+      // The thermostat keeps the room at its setpoint once it is there
+      const heating = temp < target;
+      temp += (step / DEMO_HOUR) * ((heating ? th.heat : 0) - LOSS * (temp - out));
+      if (heating && temp > target) temp = target;
+      const shown = Math.round(temp * 10) / 10;
+      tracker.add({ id: th.id, name: th.name, temp: shown, target, off: false, outdoor: Math.round(out * 10) / 10 }, t);
+      if (t >= now - 8 * 86400000) points.push({ t, temp: shown, target, out });
+    }
+    series[th.id] = points;
+  }
+  demoHeatCache = { at: now, tracker, series };
+  return demoHeatCache;
+}
+
+function demoHeatup(nowDate = new Date()) {
+  const now = nowDate.getTime();
+  const { tracker } = demoHeatRun(now);
+  return heatupSummary(tracker, DEMO_THERMOSTATS, { hours: 2, now });
+}
+
+// The chart of one room, like /api/room-chart on a Homey
+function roomChart(kind, room, period = 'day', nowDate = new Date()) {
+  const now = nowDate.getTime();
+  const tenth = v => (v === null ? null : Math.round(v * 10) / 10);
+  if (kind === 'heatup') {
+    const { tracker, series } = demoHeatRun(now);
+    const th = DEMO_THERMOSTATS.find(r => r.id === room) || DEMO_THERMOSTATS[0];
+    const p = period === 'week' ? { span: 7 * 86400000, step: DEMO_HOUR } : { span: 86400000, step: 15 * 60000 };
+    const steps = Math.round(p.span / p.step);
+    const start = Math.floor((now - p.span) / p.step) * p.step + p.step;
+    const list = series[th.id];
+    const at = key => climate.inSteps(list.map(x => ({ t: x.t, v: x[key] })), start, steps, p.step).map(tenth);
+    return { room: th.id, name: th.name, period: period === 'week' ? 'week' : 'day', start, step: p.step, temperature: at('temp'), target: at('target'), outdoor: at('out'), spans: heatupSpans(tracker, th.id, start, now, now) };
+  }
+  const rooms = demoClimateRooms(now);
+  const r = rooms.find(x => x.id === room) || rooms[0];
+  const p = climate.CHART_PERIODS[period] || climate.CHART_PERIODS.day;
+  const every = p.span <= 7 * 86400000 ? 5 * 60000 : DEMO_HOUR;
+  const humidity = [];
+  const temperature = [];
+  const weather = [];
+  for (let t = now - p.span; t <= now; t += every) {
+    const air = demoRoomAir(r.id, t);
+    humidity.push({ t, v: air.rh });
+    temperature.push({ t, v: air.temp });
+  }
+  for (let t = now - 8 * 86400000; t <= now; t += DEMO_HOUR) {
+    const o = demoOutdoor(t);
+    weather.push({ t, temp: o.temp, rh: o.rh });
+  }
+  return climate.climateChart({ room: r, period, insights: { humidity: [humidity], temperature: [temperature] }, weather, now });
+}
+
+module.exports = { live, history, forecast, forecastLog, heatmap, co2, roomChart };
