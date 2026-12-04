@@ -1447,6 +1447,7 @@
       "Os minutos de duche são uma estimativa: depósito de $1 L, duche a $2 °C com $3 L/min.",
       "Los minutos de ducha son una estimación: depósito de $1 L, ducha a $2 °C con $3 L/min."
     ]],
+    [/^Vermogen van ([0-9]+) apparaten$/, ["Power of $1 devices", "Leistung von $1 Geräten", "Effekt fra $1 enheter", "Effekt från $1 enheter", "Effekt fra $1 enheder", "Potenza di $1 dispositivi", "Puissance de $1 appareils", "Potência de $1 dispositivos", "Potencia de $1 dispositivos"]],
     [/^ingesteld (.+)$/, ["set to $1", "Soll $1", "innstilt $1", "inställt $1", "indstillet $1", "impostato $1", "consigne $1", "definido $1", "objetivo $1"]],
     [/^(.*) · ingesteld (.+)$/, ["$1 · set to $2", "$1 · Soll $2", "$1 · innstilt $2", "$1 · inställt $2", "$1 · indstillet $2", "$1 · impostato $2", "$1 · consigne $2", "$1 · definido $2", "$1 · objetivo $2"]],
     [new RegExp("^Stroom ".concat(PERIOD, "$")), ["Electricity @1", "Strom @1", "Strøm @1", "El @1", "Strøm @1", "Elettricità @1", "Électricité @1", "Eletricidade @1", "Electricidad @1"]],

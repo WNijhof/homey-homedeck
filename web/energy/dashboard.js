@@ -485,7 +485,10 @@
     const history = state.history;
     const period = (PERIOD_LABELS[state.period] || "").toLowerCase();
     const facts = (heating.rooms || []).filter((r) => typeof r.temperature === "number").map((r) => "\n      <li><span>".concat(escapeHtml(r.name), "</span><strong>").concat(fmtTemp(r.temperature)).concat(typeof r.target === "number" ? ' <small class="muted">ingesteld '.concat(fmtTemp(r.target), "</small>") : "", "</strong></li>"));
-    facts.push(...heating.devices.map((d) => "\n      <li><span>".concat(escapeHtml(d.name), "</span><strong>").concat(typeof d.watts !== "number" && typeof d.temperature === "number" ? "".concat(fmtTemp(d.temperature)).concat(typeof d.target === "number" ? ' <small class="muted">ingesteld '.concat(fmtTemp(d.target), "</small>") : "") : formatPower(d.watts), "</strong></li>")));
+    const metered = heating.devices.filter((d) => typeof d.watts === "number");
+    const many = metered.length > 4;
+    facts.push(...heating.devices.filter((d) => !many || typeof d.watts !== "number").map((d) => "\n      <li><span>".concat(escapeHtml(d.name), "</span><strong>").concat(typeof d.watts !== "number" && typeof d.temperature === "number" ? "".concat(fmtTemp(d.temperature)).concat(typeof d.target === "number" ? ' <small class="muted">ingesteld '.concat(fmtTemp(d.target), "</small>") : "") : formatPower(d.watts), "</strong></li>")));
+    if (many) facts.push("<li><span>Vermogen van ".concat(metered.length, " apparaten</span><strong>").concat(formatPower(metered.reduce((sum, d) => sum + d.watts, 0)), "</strong></li>"));
     if ((_b = history == null ? void 0 : history.available) == null ? void 0 : _b.heating) {
       facts.push("<li><span>Stroom ".concat(period, "</span><strong>").concat(formatEnergy(history.totals.heating), " kWh</strong></li>"));
     }

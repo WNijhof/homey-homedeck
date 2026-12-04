@@ -101,6 +101,8 @@ body form label small {
   color: var(--muted);
 }
 .checks { display: grid; gap: 6px; }
+.more-checks summary { cursor: pointer; font-size: 14px; color: var(--muted); }
+.more-checks .checks { margin-top: 6px; }
 .checks label { justify-content: flex-start; margin: 0; }
 
 .layout-list { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 6px; }

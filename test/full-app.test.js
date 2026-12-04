@@ -159,6 +159,36 @@ test('robustness: broken and hostile input gives an answer, never a crash', asyn
   });
 });
 
+// HomeDeck 0.2.33 crashed (ERR_HTTP_HEADERS_SENT) when the Energy page's manual was opened: the file was not in the
+// build, the route had already sent its headers, and the error answer tried to send them again.
+test('robustness: an answer that fails halfway ends that request, not the app', async () => {
+  await withApp({}, async ({ app }, get) => {
+    const manual = await get('/energy/handleiding');
+    assert.strictEqual(manual.status, 200, 'the manual of the Energy page');
+    assert.ok(/<html/i.test(manual.text));
+    const fs = require('fs');
+    const read = fs.readFileSync;
+    fs.readFileSync = function readMissing(file, ...rest) {
+      if (String(file).endsWith('handleiding.md')) throw Object.assign(new Error('ENOENT: no such file'), { code: 'ENOENT' });
+      return read.call(this, file, ...rest);
+    };
+    try {
+      await get('/energy/handleiding').catch(() => null);
+    } finally {
+      fs.readFileSync = read;
+    }
+    assert.strictEqual((await get('/api/energy')).status, 200, 'still alive');
+    assert.ok(app.webServer.status.running);
+  });
+});
+
+test('the build keeps the Energy page manual, and leaves mails out', () => {
+  const ignore = require('fs').readFileSync(require('path').join(__dirname, '..', '.homeyignore'), 'utf8');
+  assert.ok(/^!web\/energy\/handleiding\.md$/m.test(ignore), '*.md would leave it out');
+  // Mails of users dropped in the project folder (Outlook .msg) are personal: never in the app package
+  assert.ok(/^\*\.msg$/m.test(ignore));
+});
+
 test('robustness: a too large body is refused', async () => {
   await withApp({}, async (_, get) => {
     const res = await get('/api/lists', { method: 'PUT', raw: JSON.stringify({ shopping: [{ text: 'x'.repeat(7 * 1024 * 1024) }] }) }).catch(() => ({ status: 413 }));

@@ -1,9 +1,11 @@
 test/
 scripts/
 *.md
+!web/energy/handleiding.md
 .gitignore
 *.pdf
 docs/
 site/
 .github/
 relay/
+*.msg

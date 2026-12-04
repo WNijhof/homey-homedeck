@@ -4,8 +4,8 @@
     "nl": "Warm tapwater komt uit"
   },
   "titleFormatted": {
-    "en": "Hot tap water comes [[source]] (reason: [[reason]])",
-    "nl": "Warm tapwater komt [[source]] (reden: [[reason]])"
+    "en": "Hot tap water comes [[source]], reason: [[reason]]",
+    "nl": "Warm tapwater komt [[source]], reden: [[reason]]"
   },
   "hint": {
     "en": "Only used when the three-way valve is turned on in the app settings (Water heater). For a three-way valve between the water heater and the gas boiler. Run it after the Flow switched the valve; the Heating block shows the source and the last three switches. It shows what the Flow commanded, not a reading of the valve.",
@@ -17,7 +17,7 @@
       "type": "dropdown",
       "values": [
         { "id": "boiler", "title": { "en": "straight from the water heater", "nl": "direct uit de boiler" } },
-        { "id": "cv", "title": { "en": "through the gas boiler (reheating)", "nl": "via de cv-ketel (naverwarming)" } }
+        { "id": "cv", "title": { "en": "through the gas boiler, which heats it further", "nl": "via de cv-ketel, die naverwarmt" } }
       ]
     },
     {

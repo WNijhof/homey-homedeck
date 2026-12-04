@@ -129,9 +129,11 @@ function onHomeyReady(Homey) {
       fillAlertSkip(list.devices, config.alerts?.skip || [], list.found);
       fillClimate(config.climate || {}, list);
       fillHeatup(config.heatup || {}, list);
+      // Electric heating on relays with a meter (floor heating mats on a dozen Shelly's, HomeDeck forum EN #42) does not look
+      // like heating: every other device with a power or kWh meter can be ticked under a fold
       fillChecks('heating-list', 'heating', list.devices, devices.heating || [],
-        d => d.class === 'heatpump' || d.class === 'boiler' || d.heatPump || /warmtepomp|heat|cv|ketel/i.test(d.name),
-        __('noHeating'));
+        d => d.class === 'heatpump' || d.class === 'boiler' || d.heatPump || /warmtepomp|heat|cv|ketel|verwarm|kachel/i.test(d.name),
+        __('noHeating'), { label: __('heatingOthers'), looksLike: d => (d.power || d.meter) && !d.copy && !d.forecast });
       fillChecks('ev-list', 'evChargers', list.devices, devices.evChargers || [],
         d => d.class === 'evcharger' || /laadpa|charger|wallbox|easee|zaptec|alfen/i.test(d.name),
         __('noEv'));
@@ -749,12 +751,14 @@ function onHomeyReady(Homey) {
     return [...form.querySelectorAll(`input[name="${name}"]:checked`)].map(input => input.value);
   }
 
-  // Checkboxes for devices that look like a match; none checked means "find automatically"
-  function fillChecks(id, name, devices, selected, looksLike, emptyText) {
-    document.getElementById(id).innerHTML = devices
-      .filter(d => looksLike(d) || selected.includes(d.id))
-      .map(d => `<label class="check"><input type="checkbox" name="${name}" value="${d.id}" ${selected.includes(d.id) ? 'checked' : ''}> ${escapeText(d.name)}</label>`)
-      .join('') || `<span class="muted">${escapeText(emptyText)}</span>`;
+  // Checkboxes for devices that look like a match; none checked means "find automatically". `more` ({ label, looksLike })
+  // puts the other devices that may still be meant under a fold, closed, so a house with a hundred plugs stays short.
+  function fillChecks(id, name, devices, selected, looksLike, emptyText, more = null) {
+    const check = d => `<label class="check"><input type="checkbox" name="${name}" value="${d.id}" ${selected.includes(d.id) ? 'checked' : ''}> ${escapeText(d.name)}</label>`;
+    const shown = devices.filter(d => looksLike(d) || selected.includes(d.id));
+    const rest = more ? devices.filter(d => !shown.includes(d) && more.looksLike(d)) : [];
+    document.getElementById(id).innerHTML = (shown.map(check).join('') || `<span class="muted">${escapeText(emptyText)}</span>`)
+      + (rest.length ? `<details class="more-checks"><summary>${escapeText(more.label)} (${rest.length})</summary><div class="checks">${rest.map(check).join('')}</div></details>` : '');
   }
 
   // ---------- Fridges and freezers, for the block Replace appliance ----------

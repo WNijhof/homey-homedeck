@@ -1,5 +1,5 @@
 {
- "checked": "2026-11",
+ "checked": "2026-12",
  "source": "EPREL, https://eprel.ec.europa.eu",
  "models": [
   {
@@ -48,19 +48,7 @@
    "kWh": 108,
    "energyClass": "A",
    "height": 203,
-   "price": 730.55
-  },
-  {
-   "eprel": "2755721",
-   "brand": "AEG",
-   "model": "TC6LS161ES",
-   "kind": "combi",
-   "builtIn": true,
-   "liters": 231,
-   "kWh": 219,
-   "energyClass": "E",
-   "height": 157,
-   "price": 1219
+   "price": 769
   },
   {
    "eprel": "2529605",
@@ -84,7 +72,7 @@
    "kWh": 188,
    "energyClass": "D",
    "height": 178,
-   "price": 727
+   "price": 779
   },
   {
    "eprel": "1772691",
@@ -96,7 +84,7 @@
    "kWh": 208,
    "energyClass": "E",
    "height": 126,
-   "price": 629
+   "price": 699
   },
   {
    "eprel": "2489731",
@@ -108,7 +96,7 @@
    "kWh": 177,
    "energyClass": "D",
    "height": 146,
-   "price": 854
+   "price": 949
   },
   {
    "eprel": "2563475",
@@ -120,19 +108,19 @@
    "kWh": 166,
    "energyClass": "C",
    "height": 186,
-   "price": 849
+   "price": 789
   },
   {
-   "eprel": "2366258",
-   "brand": "Bosch",
-   "model": "GSN36VLCG",
+   "eprel": "2651930",
+   "brand": "AEG",
+   "model": "TB6LA881ES",
    "kind": "freezer",
-   "builtIn": false,
-   "liters": 333,
-   "kWh": 171,
-   "energyClass": "C",
-   "height": 186,
-   "price": 799
+   "builtIn": true,
+   "liters": 100,
+   "kWh": 177,
+   "energyClass": "E",
+   "height": 87,
+   "price": 899
   },
   {
    "eprel": "2497598",
@@ -156,19 +144,7 @@
    "kWh": 160,
    "energyClass": "D",
    "height": 102,
-   "price": 809
-  },
-  {
-   "eprel": "2687722",
-   "brand": "AEG",
-   "model": "TB7AA181ES",
-   "kind": "freezer",
-   "builtIn": true,
-   "liters": 212,
-   "kWh": 236,
-   "energyClass": "E",
-   "height": 177,
-   "price": 1859
+   "price": 810
   },
   {
    "eprel": "2360840",
@@ -228,7 +204,7 @@
    "kWh": 81,
    "energyClass": "D",
    "height": 122,
-   "price": 1002
+   "price": 1061
   },
   {
    "eprel": "2266491",

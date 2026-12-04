@@ -184,7 +184,7 @@ Zet de widget **Plattegrond** op een Homey-dashboard. In de widget-instellingen 
 
 ## Energie
 
-Heb je Energie Dashboard al, dan opent de knop Energie die app, met zijn eigen instellingen en geschiedenis. Zonder die app is de Energiepagina ingebouwd, op `http://<jouw-homey>:8687/energy/`. Onder het tandwiel daar kies je apparaten, contract en prijzen. De ingebouwde pagina is gelijk aan Energie Dashboard 0.2.62, met onder meer de blokken Vocht en condens en Kamers opwarmen. Bij **Thermostaat** onder het tandwiel kies je bij **Kamers bij Verwarming** welke thermostaten en radiatorkranen in het blok Verwarming staan. Een kachel of paneel zonder vermogensmeter toont daar zijn temperatuur en de ingestelde temperatuur.
+Heb je Energie Dashboard al, dan opent de knop Energie die app, met zijn eigen instellingen en geschiedenis. Zonder die app is de Energiepagina ingebouwd, op `http://<jouw-homey>:8687/energy/`. Onder het tandwiel daar kies je apparaten, contract en prijzen. De ingebouwde pagina is gelijk aan Energie Dashboard 0.2.63, met onder meer de blokken Vocht en condens en Kamers opwarmen. Bij **Thermostaat** onder het tandwiel kies je bij **Kamers bij Verwarming** welke thermostaten en radiatorkranen in het blok Verwarming staan. Een kachel of paneel zonder vermogensmeter toont daar zijn temperatuur en de ingestelde temperatuur. Verwarm je elektrisch, bijvoorbeeld met vloerverwarmingsmatten op Shelly's met een kWh-meter, open dan onder **Apparaten** bij **Verwarming** de lijst **Andere apparaten met een stroommeter** en vink ze aan: hun stroom telt dan mee bij Stroom vandaag, en met meer dan vier apparaten staat hun vermogen samen op één regel. De handleiding van de Energiepagina opent onder het vraagteken op die pagina.
 
 ## Flows
 

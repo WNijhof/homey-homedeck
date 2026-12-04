@@ -184,7 +184,7 @@ Add the **Floor plan** widget to a Homey dashboard. In the widget settings you c
 
 ## Energy
 
-If you already have Energy Dashboard, the Energy button opens that app, with its own settings and history. Without it, the Energy page is built in, at `http://<your-homey>:8687/energy/`. Under the gear there you choose devices, contract and prices. The built-in page is the same as Energy Dashboard 0.2.62, with the Humidity and condensation and Rooms warming up blocks among others. Under **Thermostat** behind the gear, **Rooms in Heating** chooses which thermostats and radiator valves show in the Heating block. A heater or panel without a power meter shows its temperature and set point there.
+If you already have Energy Dashboard, the Energy button opens that app, with its own settings and history. Without it, the Energy page is built in, at `http://<your-homey>:8687/energy/`. Under the gear there you choose devices, contract and prices. The built-in page is the same as Energy Dashboard 0.2.63, with the Humidity and condensation and Rooms warming up blocks among others. Under **Thermostat** behind the gear, **Rooms in Heating** chooses which thermostats and radiator valves show in the Heating block. A heater or panel without a power meter shows its temperature and set point there. If you heat electrically, for example with floor heating mats on Shelly relays with a kWh meter, open **Other devices with a power meter** under **Heating** in **Devices** and tick them: their electricity then counts in Electricity today, and with more than four devices their power shows together on one row. The manual of the Energy page (in Dutch) opens under the question mark on that page.
 
 ## Flows
 
