@@ -1,0 +1,133 @@
+/* 3D view (view3d.js): canvas plus a layer of HTML labels and badges. Used by the dashboard and the editor.
+   Colours come from the page (--card, --text, --muted, --accent, --hot) with fallbacks for the editor. */
+.ed-3d.fp3 { --card: var(--ed-panel); --text: var(--ed-text); --muted: var(--ed-dim); --accent: var(--ed-accent); --hot: #ff4d4f; --card-2: var(--ed-bg); }
+/* Own stacking context: three.js gives every label a z-index; they must stay under sheets and popovers. */
+.fp3 { position: absolute; top: 0; right: 0; bottom: 0; left: 0; z-index: 0; }
+.fp3[hidden] { display: none; }
+.fp3-canvas { display: block; touch-action: none; }
+.fp3-labels { position: absolute; top: 0; left: 0; pointer-events: none; }
+.fp3-room { pointer-events: auto; cursor: pointer; background: color-mix(in srgb, var(--card) 86%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-radius: 12px; padding: 4px 10px 5px; text-align: center; box-shadow: 0 2px 10px rgba(0, 0, 0, 0.12); line-height: 1.2; user-select: none; }
+/* Room labels carry the temperature: they stay on top of device badges, whatever the depth order */
+.fp3-labels .fp3-room { z-index: 2147483000 !important; transition: translate 0.2s; }
+.fp3-room b { display: block; font-size: 12px; font-weight: 600; color: var(--muted); }
+.fp3-room span { display: block; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.fp3-dev { pointer-events: auto; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; user-select: none; --dev: #ffd27a; }
+.fp3-dot { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--card); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25); transition: transform 0.12s, background 0.2s; }
+.fp3-dot svg { width: 17px; height: 17px; fill: none; stroke: var(--text); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.fp3-dev.on .fp3-dot { background: var(--accent); }
+.fp3-dev.on .fp3-dot svg { stroke: #fff; }
+.fp3-dev.is-light .fp3-dot { width: 24px; height: 24px; opacity: 0.85; }
+.fp3-dev.is-light .fp3-dot svg { width: 14px; height: 14px; }
+.fp3-dev.is-light.on .fp3-dot { background: var(--dev); box-shadow: 0 0 14px var(--dev); }
+.fp3-dev.is-light.on .fp3-dot svg { stroke: #3a2a10; }
+.fp3-dev.motion .fp3-dot { background: #f2c14e; }
+.fp3-dev.alarm .fp3-dot { background: var(--hot); }
+.fp3-dev.alarm .fp3-dot svg, .fp3-dev.motion .fp3-dot svg { stroke: #fff; }
+.fp3-dev.off { opacity: 0.45; }
+.fp3-dev.pressed .fp3-dot { transform: scale(0.88); }
+.fp3-val { background: color-mix(in srgb, var(--card) 88%, transparent); border-radius: 999px; padding: 2px 8px; font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; box-shadow: 0 1px 6px rgba(0, 0, 0, 0.15); }
+
+
+/* Devices behind a wall fade out (and cannot be tapped) */
+.fp3-dev { transition: opacity 0.2s; }
+.fp3-dev.behind { opacity: 0; pointer-events: none; }
+
+/* Name tags */
+.fp3-dev { position: relative; }
+.fp3-name { position: absolute; top: 100%; left: 0; margin-top: 3px; transform: translateX(calc(-50% + 15px)); white-space: nowrap; font-size: 11px; font-weight: 600; color: var(--text); text-shadow: 0 0 3px var(--card), 0 0 3px var(--card), 0 0 2px var(--card); pointer-events: none; }
+.fp3-dev.is-light .fp3-name { transform: translateX(calc(-50% + 12px)); }
+.fp3-tag { font-size: 11px; color: var(--muted); text-shadow: 0 0 3px var(--card), 0 0 3px var(--card); white-space: nowrap; pointer-events: none; }
+
+/* Editor: the selected device */
+.fp3-dev.sel .fp3-dot { box-shadow: 0 0 0 3px #2e5bff; }
+
+/* House view (house3d.js): cards with the power of each part, name tags of the storeys */
+.h3-card { pointer-events: auto; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; margin-bottom: 6px; border-radius: 14px; background: color-mix(in srgb, var(--card) 88%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: 0 3px 14px rgba(0, 0, 0, 0.16); user-select: none; white-space: nowrap; transition: opacity 0.2s, transform 0.12s; }
+.h3-card:active { transform: scale(0.96); }
+.h3-card i { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--h3, var(--accent)); flex: none; }
+.h3-card svg { width: 17px; height: 17px; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.h3-card b { display: block; font-size: 11px; font-weight: 600; color: var(--muted); line-height: 1.2; }
+.h3-card em { display: block; font-style: normal; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text); line-height: 1.2; }
+.h3-card.idle { opacity: 0.72; }
+.h3-card.idle i { background: color-mix(in srgb, var(--muted) 55%, transparent); }
+.h3-solar { --h3: #f5a700; }
+.h3-grid { --h3: #6f86a8; }
+.h3-battery { --h3: #2fb350; }
+.h3-car { --h3: #3a7bd5; }
+.h3-heatpump { --h3: #e0663a; }
+.h3-airco { --h3: #3fb6c8; }
+.h3-home { --h3: var(--accent); }
+.h3-floor { pointer-events: auto; cursor: pointer; margin-right: 8px; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--text); background: color-mix(in srgb, var(--card) 80%, transparent); box-shadow: 0 1px 6px rgba(0, 0, 0, 0.12); white-space: nowrap; user-select: none; }
+.h3-floor:hover { background: var(--accent); color: #fff; }
+.h3-anchor { pointer-events: none; }
+.h3-card { transition: opacity 0.2s, transform 0.25s; }
+
+/* On a phone the cards keep to their value, so the house stays in view */
+@media (max-width: 560px) {
+  .h3-card { gap: 5px; padding: 3px 8px 3px 3px; margin-bottom: 3px; border-radius: 11px; }
+  .h3-card i { width: 22px; height: 22px; }
+  .h3-card svg { width: 13px; height: 13px; }
+  .h3-card b { display: none; }
+  .h3-card em { font-size: 12px; }
+  .h3-floor { font-size: 11px; padding: 2px 8px; }
+}
+
+/* The sky behind the house and the storeys, by the time of day */
+.h3-day, .fp3-day { background: linear-gradient(#b7d6ee 0%, #dcebf3 38%, #eef0e8 55%, #e4e7d6 100%); }
+.h3-night, .fp3-night {
+  background:
+    radial-gradient(1px 1px at 12% 14%, rgba(255,255,255,0.75), transparent 100%),
+    radial-gradient(1px 1px at 27% 8%, rgba(255,255,255,0.55), transparent 100%),
+    radial-gradient(1.5px 1.5px at 41% 22%, rgba(255,255,255,0.7), transparent 100%),
+    radial-gradient(1px 1px at 58% 11%, rgba(255,255,255,0.5), transparent 100%),
+    radial-gradient(1px 1px at 69% 26%, rgba(255,255,255,0.6), transparent 100%),
+    radial-gradient(1.5px 1.5px at 83% 9%, rgba(255,255,255,0.75), transparent 100%),
+    radial-gradient(1px 1px at 92% 20%, rgba(255,255,255,0.5), transparent 100%),
+    linear-gradient(#0a1124 0%, #141e3a 34%, #1f2a48 54%, #1b2436 100%);
+}
+
+/* The weather in the sky */
+.h3-day.h3-cloudy, .h3-day.h3-rain, .h3-day.h3-snow { background: linear-gradient(#a9b4bf 0%, #c9d0d6 40%, #dde0df 55%, #d6d9d2 100%); }
+.h3-day.h3-partly { background: linear-gradient(#a9cbe6 0%, #d3e3ee 38%, #ecefe8 55%, #e2e5d6 100%); }
+.h3-night.h3-cloudy, .h3-night.h3-rain, .h3-night.h3-snow { background: linear-gradient(#10151f 0%, #1a2130 40%, #232a38 55%, #1c2230 100%); }
+/* Into a storey: the cards step aside, and the next view comes up softly */
+.h3-flying .fp3-labels { opacity: 0; transition: opacity 0.25s; pointer-events: none; }
+#view3d:not([hidden]), #house3d:not([hidden]) { animation: fp3-in 0.35s ease-out; }
+@keyframes fp3-in { from { opacity: 0; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { #view3d, #house3d { animation: none !important; } }
+.h3-water { --h3: #2b8fd6; }
+.h3-gas { --h3: #d07a2d; }
+.h3-boiler { --h3: #d9534f; }
+
+/* The calm house: plain text above and below it, thin lines to its parts, the page behind it */
+.h3-callouts { position: absolute; top: 0; left: 0; right: 0; bottom: 0; pointer-events: none; overflow: hidden; z-index: 1; }
+.h3-lines { position: absolute; top: 0; left: 0; width: 100%; height: 100%; }
+.h3-lines line { stroke: var(--muted); stroke-width: 0.75; opacity: 0.55; }
+.h3-lines circle { fill: var(--text); opacity: 0.7; }
+.h3-card { position: absolute; top: 0; left: 0; pointer-events: auto; display: block; padding: 2px 4px; margin: 0; border: 0; border-radius: 8px; background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; text-align: center; white-space: nowrap; transition: opacity 0.2s; }
+.h3-card em { font-size: 18px; font-weight: 600; letter-spacing: -0.01em; }
+.h3-card b { font-size: 12px; font-weight: 500; }
+.h3-card:hover b { color: var(--text); }
+.h3-card:active { transform: none; }
+.h3-card.idle { opacity: 0.55; }
+.h3-floor { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; color: var(--muted); font-weight: 500; }
+.h3-studio.h3-day { background: none; }
+.h3-studio.h3-night, .h3-studio.h3-night.h3-cloudy, .h3-studio.h3-night.h3-rain, .h3-studio.h3-night.h3-snow { background: #0d0f14; --text: #f5f5f7; --muted: #98989f; }
+.h3-studio.h3-day.h3-cloudy, .h3-studio.h3-day.h3-rain, .h3-studio.h3-day.h3-snow, .h3-studio.h3-day.h3-partly { background: none; }
+@media (max-width: 560px) {
+  .h3-card { padding: 1px 2px; }
+  .h3-card em { font-size: 15px; }
+  .h3-card b { display: block; font-size: 11px; }
+}
+
+/* In the garden the labels stand on grass and sky: a small plate of their own */
+.h3-callouts .h3-card { --h3-plate: color-mix(in srgb, var(--card) 86%, transparent); }
+:not(.h3-studio) > .h3-callouts .h3-card { padding: 3px 10px; border-radius: 10px; background: var(--h3-plate); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+:not(.h3-studio) > .h3-callouts .h3-card em { font-size: 16px; }
+:not(.h3-studio) > .h3-callouts .h3-card b { font-size: 11px; }
+:not(.h3-studio) > .h3-callouts .h3-card.idle { opacity: 0.8; }
+.h3-day:not(.h3-studio) .h3-lines line { stroke: #1d1d1f; opacity: 0.6; }
+.h3-day:not(.h3-studio) .h3-lines circle { fill: #1d1d1f; opacity: 0.85; }
+.h3-night:not(.h3-studio) .h3-lines line { stroke: #fff; opacity: 0.6; }
+.h3-night:not(.h3-studio) .h3-lines circle { fill: #fff; opacity: 0.85; }
+:not(.h3-studio) .fp3-labels .h3-floor { background: color-mix(in srgb, var(--card) 86%, transparent); color: var(--text); }
