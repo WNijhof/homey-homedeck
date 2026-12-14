@@ -357,6 +357,7 @@
     "charge": "Charging",
     "other": "Other",
     "more": "More",
+    "home": "Home",
     "noP1": "No P1 meter found. Choose one in the app settings.",
     "noFlow": "No energy flow right now"
   },

@@ -637,7 +637,8 @@ class House3D {
     if (this.set.between) {
       // no side to drive along: the car stands in front of the house
       if (this.shows.car) paved(cs > 0 ? W / 2 - 3.2 : -W / 2 + 0.2, D / 2 + 0.6, cs > 0 ? W / 2 - 0.2 : -W / 2 + 3.2, D / 2 + 6);
-    } else if (carport !== 'none' || (this.shows.car && !this.garageDoor())) { // with a garage door in the facade the car stands in front of that
+    } else if (carport !== 'none' || (this.shows.car && !this.garageDoor() && !this.carMoved())) { // with a garage door in the facade the car stands in front of that
+      // (a car moved somewhere else has paving of its own under it: no drive left where it stood, forum NL #122)
       const a = W / 2 + 0.2; const b = W / 2 + 4.0;
       paved(cs > 0 ? a : -b, D / 2 - 6.6, cs > 0 ? b : -a, D / 2 + 5);
     }
@@ -795,7 +796,7 @@ class House3D {
           // it falls the way the owner chose, else away from the house
           b.fall = s.fall;
           const hN = s.fall ? this.highSide(b, null, 0) : (Math.abs(b.x) > Math.abs(b.z) ? [Math.sign(-b.x) || 1, 0] : [0, Math.sign(-b.z) || 1]);
-          this.root.add(tap(this.buildLeanRoof(b, h, hN, 3, this.set), s.level));
+          this.root.add(tap(this.buildLeanRoof(b, h, hN, 3, this.set, s.kind === 'canopy'), s.level));
         }
         continue;
       }
@@ -933,10 +934,12 @@ class House3D {
     if (set.doorAt === 'none') return null; // no front door in the facade: the real one is somewhere else (an inner garage)
     const at = HC.DOOR_AT[set.doorAt];
     const front = (spot) => Object.assign({ n: [0, 1] }, spot);
-    if (at != null) return front(this.frontSpot(shape, (at - 0.5) * W, 0.8));
     // (a door wide enough for a car is a garage door, never the front door)
-    const drawn = doors.filter((o) => o.n[0] === 0 && o.n[1] === 1 && o.w < 2).sort((a, b) => Math.abs(a.x) - Math.abs(b.x))[0];
-    return front(drawn ? { x: drawn.x, z: drawn.z } : this.frontSpot(shape, 0, 0.8));
+    const inFront = doors.filter((o) => o.n[0] === 0 && o.n[1] === 1 && o.w < 2);
+    // A place chosen along the front picks the drawn door nearest to it: no second door beside the real one (mail 2026-12-14)
+    const want = at != null ? (at - 0.5) * W : 0;
+    const drawn = inFront.sort((a, b) => Math.abs(a.x - want) - Math.abs(b.x - want))[0];
+    return front(drawn ? { x: drawn.x, z: drawn.z } : this.frontSpot(shape, want, 0.8));
   }
 
   // A spot on the front wall nearest to x, a margin from its ends: with the real form that wall need not lie at D / 2.
@@ -1038,7 +1041,7 @@ class House3D {
       for (const b of blocks) {
         if (i === 0) fg.add(LOOK.box(b.w + 0.04, 0.35, b.d + 0.04, M.plinth, b.x, 0, b.z)); // on the ground, also under a block of flats
         // floor slab line between storeys
-        if (i > 0 || shape.lift) fg.add(LOOK.box(b.w + 0.03, 0.06, b.d + 0.03, M.sill, b.x, y0 - 0.03, b.z));
+        if ((i > 0 || shape.lift) && set.floorLine !== 'off') fg.add(LOOK.box(b.w + 0.03, 0.06, b.d + 0.03, M.sill, b.x, y0 - 0.03, b.z));
       }
       const level = (this.plan.levels || []).find((l) => l.id === f.levelId);
       // Each window belongs to the room behind it, and at night its light falls out: a glow on the wall, a pool below
@@ -1600,7 +1603,7 @@ class House3D {
         const mz = (z) => (front ? -z : z);
         const dx = Math.max(-L / 2 + mA + dw / 2, Math.min(L / 2 - mB - dw / 2, lx));
         add(LOOK.box(dw, yf + dh, zr - zf, M.trim, dx, 0, mz((zf + zr) / 2)));
-        dormers.push({ side, x0: dx - dw / 2, x1: dx + dw / 2, front, top: yf + dh + 0.14, z: mz((zf + zr) / 2) });
+        dormers.push({ side, x0: dx - dw / 2, x1: dx + dw / 2, front, top: yf + dh + 0.14, z: mz((zf + zr) / 2), id: o.id });
         const glass = shining(M.glass(), dx, mz(zf + 0.8));
         const win = LOOK.windowPart(Math.min(o.w, dw - 0.3), dh * 0.75, { frame: M.frame, glass, sill: M.sill, reveal: M.reveal });
         win.group.position.set(dx, yf + dh * 0.5, mz(zf - 0.005)); win.group.rotation.y = front ? 0 : Math.PI;
@@ -1610,9 +1613,15 @@ class House3D {
       }
       // a roof window, kept on the roof (a hip roof is narrower higher up)
       const reach = (set.roof === 'hip' ? Math.max(0, L / 2 - S / 2) + S / 4 : L / 2) - 0.2;
-      const ww = Math.min(o.w, 2 * reach); const wh = Math.min(o.h, 1.6);
+      const ww = Math.min(o.w, 2 * reach); const wh = Math.min(o.h, 2.2);
       const wx = Math.max(-reach + ww / 2, Math.min(reach - ww / 2, lx));
-      skylights.push({ side, x0: wx - ww / 2, x1: wx + ww / 2, meshes: roofWindow(front ? z1 : z0, wx, ww, wh, 0.33) });
+      // Up the slope at the height it was drawn at (bottom and top of the window above the attic floor), else a third of
+      // the way up; it stays on the roof, clear of the eaves and the ridge (mail 2026-12-14: windows stayed low)
+      const run = (S / 2 + ov) / Math.cos(pitch);
+      const half = wh / 2 / run;
+      const want = o.placed ? (o.sill + o.h / 2 + drop - lift) / (rise + drop) : 0.33;
+      const up = Math.max(half + 0.25 / run, Math.min(1 - half - 0.3 / run, want));
+      skylights.push({ side, x0: wx - ww / 2, x1: wx + ww / 2, meshes: roofWindow(front ? z1 : z0, wx, ww, wh, up) });
     }
     this.roofGroup = rg;
     this.roofInfo = { L, S, rise, pitch, turned, ov, lift, dormer: dormers[0] || null, dormers, skylights, chimney: chimneyBox };
@@ -1642,7 +1651,7 @@ class House3D {
 
   // A lean-to roof over a low part b of the house: it falls away from the building at its high side hN, with an optional
   // flat strip at the low end, tiles on the slope and walls under it. y1 is the top of the walls below.
-  buildLeanRoof(b, y1, hN, height, set) {
+  buildLeanRoof(b, y1, hN, height, set, open) {
     const M = this.M;
     const g = new THREE.Group();
     const n = [-hN[0], -hN[1]]; // the way it falls
@@ -1672,7 +1681,8 @@ class House3D {
       const edge = pt(-0.02, 0, yLow - 0.2); // a fascia board along the low edge
       g.add(LOOK.box(along ? 0.04 : across + 2 * ov, 0.2, along ? across + 2 * ov : 0.04, M.trim, edge[0], edge[1], edge[2]));
     }
-    // the walls under the slope, at its two sides and at the high end
+    // the walls under the slope, at its two sides and at the high end (not over a canopy: that is open under its roof)
+    if (open) return g;
     for (const s of [-1, 1]) {
       const v = s * across / 2;
       g.add(face([pt(0, v, y1), pt(run, v, y1), pt(run, v, yLow + rise), pt(flat, v, yLow), pt(0, v, yLow)], [right[0] * s, 0, right[1] * s], M.wall, M.tx.wallSize));
@@ -2354,6 +2364,12 @@ class House3D {
     return ((f && f.openings) || []).find((o) => !o.passage && o.door && o.w >= 2 && o.n[0] === 0 && o.n[1] > 0.5) || null;
   }
 
+  // The owner moved or turned the car (Car aside, Car towards the street, Along the front)
+  carMoved() {
+    const own = this.set.objects.car;
+    return !!(own && (own.shift || own.forward || own.turn === 'across'));
+  }
+
   buildCar(t, W, D, cs, carport, meter) {
     const garage = carport === 'none' ? this.garageDoor() : null;
     const terraced = this.set.between || !!garage; // the charger then goes on the front wall, beside the car
@@ -2520,7 +2536,8 @@ class House3D {
     const n = ac.count;
     const row = (i) => (i - (n - 1) / 2) * 1.0 + ac.shift; // the units side by side, around the spot (+ moves them along)
     const tops = this.roofInfo ? (this.roofInfo.dormers || []).filter((d) => d.top) : [];
-    const dm = tops.find((d) => d.front) || tops[0]; // the one at the front, in view
+    // the dormer the owner chose (a window drawn as dormer on the attic), else the one at the front, in view
+    const dm = (ac.dormer && tops.find((d) => d.id === ac.dormer)) || tops.find((d) => d.front) || tops[0];
     if (place === 'roof' && this.roofFrame && this.roofFrame.kind === 'flat') {
       // standing on the flat roof, at the back, facing the back
       const main = shape.form ? shape.form.main : { x: 0, z: 0, w: W, d: D };

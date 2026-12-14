@@ -401,6 +401,29 @@ function fixtureMesh(kind, item, wallHeight, theme) {
     slot.position.set(0, h * 0.16, d / 2 + 0.002); g.add(slot);
     const led = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.008, 0.004), new THREE.MeshBasicMaterial({ color: '#7fd3ff' }));
     led.position.set(w * 0.36, h * 0.42, d / 2 + 0.002); g.add(led);
+  } else if (kind === 'xmas') {
+    // A Christmas tree in a pot: three green tiers, a star on top and small lights all round that burn with the lamp
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.16, w * 0.13, h * 0.12, 20), mat('#8a3b2a', { roughness: 0.8 }));
+    pot.position.y = h * 0.06; g.add(pot);
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(w * 0.04, w * 0.05, h * 0.1, 10), mat('#5a3d28', { roughness: 0.9 }));
+    trunk.position.y = h * 0.16; g.add(trunk);
+    const green = mat('#2f6b3a', { roughness: 0.85 });
+    [[0.2, 0.5, 0.42], [0.42, 0.4, 0.34], [0.62, 0.32, 0.26]].forEach(([y0, tall, r]) => {
+      const tier = new THREE.Mesh(new THREE.ConeGeometry(Math.min(w, d) * r * 1.15, h * tall, 24), green);
+      tier.position.y = h * (y0 + tall / 2); tier.castShadow = true; g.add(tier);
+    });
+    bulb = new THREE.Mesh(new THREE.OctahedronGeometry(w * 0.06), bulbMat);
+    bulb.position.y = h * 0.97; g.add(bulb);
+    // the string of lights winds up round the tiers: small bulbs that share the lamp's material, so they glow with it
+    const dot = new THREE.SphereGeometry(Math.max(0.012, w * 0.018), 8, 6);
+    for (let k = 0; k < 42; k++) {
+      const f = k / 42; const y = h * (0.24 + f * 0.66);
+      const r = Math.min(w, d) * 0.5 * (1 - f * 0.88) * 0.92;
+      const a = k * 2.3;
+      const light = new THREE.Mesh(dot, bulbMat);
+      light.position.set(Math.cos(a) * r, y, Math.sin(a) * r);
+      g.add(light);
+    }
   } else if (kind === 'fancoil') {
     // A fan coil unit: a white cabinet low on the wall with a dark grille on top and a strip at the front.
     const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), white);
@@ -1061,6 +1084,7 @@ class View3D {
     } else if (entry && entry.file) {
       loadModel(entry.file).then((model) => {
         const fitted = fitModel(model, entry, item.w, item.d, item.h);
+        if (item.mirror) fitted.scale.x *= -1; // a corner sofa with its corner on the other side
         const slots = [0, 1, 2, 3, 4, 5].map((k) => core.slotColor(item, k));
         if (slots.some(Boolean) || core.finishOf(item)) recolor(fitted, slots, core.finishOf(item));
         if (cut) cut(fitted);
@@ -1068,7 +1092,7 @@ class View3D {
         this.request();
       }).catch(() => { const g = this.partsMesh(item, t); if (cut) cut(g); holder.add(g); });
       return;
-    } else if (entry && entry.fixture && entry.mount === 'wall') {
+    } else if (entry && entry.fixture && (entry.mount === 'wall' || entry.fixture === 'xmas')) {
       holder.add(fixtureMesh(entry.fixture, item, this.wallHeight, t));
     } else {
       holder.add(this.partsMesh(item, t));

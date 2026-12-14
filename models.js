@@ -206,6 +206,8 @@
   m('fx:spot', 'Spot', 'Spotlight', 'lights', [12, 12, 6], { parts: 'cylinder', mount: 'ceiling', fixture: 'spot', light: { at: 0 } });
   m('fx:wall', 'Wandlamp', 'Wall light', 'lights', [25, 14, 25], { parts: 'box', mount: 'wall', z: 170, fixture: 'wall', light: { at: 12 } });
   m('fx:strip', 'Ledstrip', 'LED strip', 'lights', [120, 3, 2], { parts: 'box', mount: 'wall', z: 225, fixture: 'strip', light: { at: 1 } });
+  // A Christmas tree whose lights burn with the device it shows (the plug of the Christmas lights; forum NL #122)
+  m('fx:xmas', 'Kerstboom', 'Christmas tree', 'lights', [110, 110, 200], { parts: 'cylinder', fixture: 'xmas', light: { at: 100 } });
   m('k:lampSquareCeiling', 'Plafondlamp, vierkant', 'Square ceiling light', 'lights', [45, 45, 15], { parts: 'box', mount: 'ceiling', light: { at: 2 } });
   m('k:ceilingFan', 'Plafondventilator', 'Ceiling fan', 'lights', [120, 120, 40], { parts: 'cylinder', mount: 'ceiling', light: { at: 5 } });
   m('k:lampRoundFloor', 'Staande lamp', 'Floor lamp', 'lights', [40, 40, 170], { parts: 'cylinder', light: { at: 155 } });

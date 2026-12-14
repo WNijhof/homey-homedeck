@@ -9,5 +9,5 @@ HomeDeck is an app for Homey Pro: your whole home on one screen, in 3D and as a 
 - Forum: https://community.homey.app/t/161490 (Nederlands), https://community.homey.app/t/161491 (English)
 - App: https://homey.app/a/com.drpeppers.floorplandashboard/test/
 
-Deze repository bevat alleen de demo-site (versie 0.2.38). De broncode van de app is niet openbaar.
-This repository holds only the demo site (version 0.2.38). The source code of the app is not public.
+Deze repository bevat alleen de demo-site (versie 0.2.39). De broncode van de app is niet openbaar.
+This repository holds only the demo site (version 0.2.39). The source code of the app is not public.

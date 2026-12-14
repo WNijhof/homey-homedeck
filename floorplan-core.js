@@ -1218,7 +1218,7 @@
         if (opts.modelBase && entry && entry.file) {
           // Top view rendered from the 3D model (web/models/top), stretched to the piece's size.
           body = `<rect x="${f1(-item.w / 2)}" y="${f1(-item.d / 2)}" width="${f1(item.w)}" height="${f1(item.d)}" fill="transparent"/>`
-            + `<image href="${esc(opts.modelBase)}top/${esc(entry.id)}.png" x="${f1(-item.w / 2)}" y="${f1(-item.d / 2)}" width="${f1(item.w)}" height="${f1(item.d)}" preserveAspectRatio="none"${imageFilter(item.color)}/>`;
+            + `<image href="${esc(opts.modelBase)}top/${esc(entry.id)}.png" x="${f1(-item.w / 2)}" y="${f1(-item.d / 2)}" width="${f1(item.w)}" height="${f1(item.d)}" preserveAspectRatio="none"${item.mirror ? ' transform="scale(-1,1)"' : ''}${imageFilter(item.color)}/>`;
         } else {
           const parts = furnitureParts(item).sort((a, b) => a.z1 - b.z1);
           body = parts.map((p) => `<polygon points="${ptsAttr(p.poly)}" fill="${toneColor(p.tone, item, pal)}" stroke="${shade(toneColor(p.tone, item, pal), pal.dark ? 1.25 : 0.82)}" stroke-width="1"/>`).join('');

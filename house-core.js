@@ -81,6 +81,7 @@
     objects.airco.place = pick(o.airco && o.airco.place, AIRCO_PLACES, 'auto');
     objects.airco.count = Math.round(clamp(o.airco && o.airco.count, 1, 4, 1)); // outdoor units in a row (auto: one per air conditioner in the plan)
     objects.airco.shift = clamp(o.airco && o.airco.shift, -15, 15, 0); // metres along the wall (+ is right seen from the front, on a side wall towards the back)
+    objects.airco.dormer = o.airco && typeof o.airco.dormer === 'string' ? o.airco.dormer : ''; // on top of which dormer drawn on the attic (its window id)
     objects.airco.multi = !!(o.airco && o.airco.multi === true); // multi-split: all air conditioners in the plan share one outdoor unit
     // Where a garage or shed (a level of its own) stands: beside the house, at the back of the garden, or not shown
     const outbuildings = {};
@@ -152,6 +153,7 @@
       nightLight: pick(h.nightLight, ['dark', 'normal', 'bright'], 'normal'), // how light the house is after sunset
       roofColor: pick(h.roofColor, ['anthracite', 'red', 'black'], 'anthracite'),
       frames: pick(h.frames, ['anthracite', 'white', 'black', 'own'], 'anthracite'),
+      floorLine: pick(h.floorLine, ['on', 'off'], 'on'), // a light band where a storey stands on the one below it
       frameColor: typeof h.frameColor === 'string' && /^#[0-9a-f]{6}$/i.test(h.frameColor) ? h.frameColor : '#3a3d42', // with frames 'own'
       flatRoof: pick(h.flatRoof, FLAT_ROOFS, 'light'), // the colour of the flat roofs: light (as before), grey or black (bitumen, EPDM)
       doorAt: pick(h.doorAt, Object.keys(DOOR_AT), 'auto'), // where the front door is along the front
@@ -364,6 +366,10 @@
 
   // A room called (roof) terrace or balcony on a storey is outside: no part of the block, it lies on the roof below
   const TERRACE = /(dakterras|terras|terrace|balkon|balcony|roof ?deck|roof ?garden|daktuin|galerij|gallery|galery)/i;
+  // On the ground floor of a house a room called garden, terrace or canopy (afdak, veranda) is outside as well: it is part
+  // of the garden around the house (garden()), on the ground, without a roof or railing of the house (mail 2026-12-14)
+  const YARD = /^((voor|achter|zij|stads|binnen)?tuin(tje)?|(front|back|side) ?(garden|yard)|backyard|garden|yard|binnenplaats|plaatsje|patio|courtyard|oprit|driveway|tuinpad|path)\b/i;
+  const groundOutside = (name) => TERRACE.test(name || '') || YARD.test(name || '') || CANOPY.test(name || '');
 
   // How far a point lies from a polygon (cm): 0 inside it, else the distance to its nearest edge
   function awayFrom(p, ps) {
@@ -460,7 +466,7 @@
   // The way a room's own sloping roof falls (towards that side of the house); without a choice it falls away from the house
   const ROOM_FALLS = ['left', 'right', 'front', 'back'];
 
-  function planForm(floors, front) {
+  function planForm(floors, front, onGround) {
     const turn = TURNS[front];
     // The sloping sides of a level in the frame of the house: each with the way it faces (n) and how far out its eaves
     // lie along n (edge), in metres; the ceiling there is the knee wall and rises inwards with the pitch
@@ -482,11 +488,15 @@
     };
     const rooms = (l) => (l.rooms || []).filter((r) => (r.points || []).length >= 3);
     const polys = floors.map((l) => rooms(l).map((r) => r.points.map(turn)));
-    const outside = floors.map((l) => rooms(l).map((r) => TERRACE.test(r.name || '')));
-    const openAir = floors.map((l, i) => rooms(l).map((r, k, all) => !outside[i][k] && openRoom(r, all, l)));
+    // (on the ground floor of a house these belong to the garden instead)
+    const yard = floors.map((l, i) => rooms(l).map((r) => !!onGround && i === 0 && groundOutside(r.name)));
+    const outside = floors.map((l, i) => rooms(l).map((r, k) => !yard[i][k] && TERRACE.test(r.name || '')));
+    const openAir = floors.map((l, i) => rooms(l).map((r, k, all) => !outside[i][k] && !yard[i][k] && openRoom(r, all, l)));
     // The polygons are turned with the front at the bottom, so the choices, made as the house is seen, apply as they are
-    const moved = stackStoreys(polys, floors.map(stackOf));
-    const indoorOf = (i) => polys[i].filter((_, k) => !outside[i][k] && !openAir[i][k]);
+    // (the garden of the ground floor is no part of what the storey above stands on)
+    const moved = stackStoreys(polys.map((ps, i) => ps.filter((_, k) => !yard[i][k])), floors.map(stackOf));
+    moved.forEach(([dx, dy], i) => { if (dx || dy) polys[i] = polys[i].map((ps) => ps.map((p) => [p[0] + dx, p[1] + dy])); });
+    const indoorOf = (i) => polys[i].filter((_, k) => !outside[i][k] && !openAir[i][k] && !yard[i][k]);
     const terracesOf = (i) => polys[i].filter((_, k) => outside[i][k]);
     const all = polys.flat(2);
     if (!all.length) return null;
@@ -672,8 +682,9 @@
       const sill = o.sill != null ? o.sill : 90; const top = o.top || 210;
       out.push({
         id: o.id || null, side, dx: Math.round(px - (x0 + x1) / 2) / 100, dz: Math.round(pz - (z0 + z1) / 2) / 100,
-        w: clamp((o.width || 90) / 100, 0.4, 4, 0.9), h: clamp((top - sill) / 100, 0.4, 1.8, 1.2), sill: clamp(sill / 100, 0, 2, 0.9),
+        w: clamp((o.width || 90) / 100, 0.4, 4, 0.9), h: clamp((top - sill) / 100, 0.4, 2.4, 1.2), sill: clamp(sill / 100, 0, 3, 0.9),
         dormer: o.dormer === true,
+        placed: o.sill != null || o.top != null, // its height was set in the editor: a roof window goes up the slope to there
       });
     }
     return out;
@@ -711,7 +722,7 @@
       base += height;
       return f;
     });
-    const form = set.form === 'plan' && floors.length ? planForm(floors, set.front) : null;
+    const form = set.form === 'plan' && floors.length ? planForm(floors, set.front, lift === 0) : null;
     // Up to 100 m: a gallery flat drawn with its neighbours is long (11 front doors, PM 2026-12-09); 40 m made it a block
     if (form && form.w <= 100 && form.d <= 100) {
       return { width: form.w, depth: form.d, floors: out, eaves: base, lift, above, attic: attic ? { levelId: attic.id, name: attic.name } : null, form, roofWindows: attic ? atticWindows(attic, set.front) : [] };
@@ -833,7 +844,7 @@
    */
   function garden(plan) {
     const set = settings(plan);
-    if (!set.gardenOwn || set.form !== 'plan') return null;
+    if (set.form !== 'plan') return null;
     const sh = shape(plan);
     if (!sh.form || !sh.form.origin) return null;
     const turn = TURNS[set.front];
@@ -841,9 +852,17 @@
     const at = (p) => { const q = turn(p); return [Math.round(q[0] - cx) / 100, Math.round(q[1] - cz) / 100]; };
     const sideways = set.front === 'left' || set.front === 'right';
     const out = { patches: [], plants: [], things: [], fences: [], sheds: [], plots: [] };
-    for (const l of (plan && plan.levels) || []) {
-      if (!isGardenLevel(l)) continue;
-      for (const r of l.rooms || []) {
+    // The ground floor of a house: its rooms called garden, terrace or canopy are a garden of their own (planForm leaves
+    // them out of the house), and the walls drawn on them are garden walls. Also without "Show the garden I drew".
+    const groundLevel = sh.lift === 0 && sh.floors[0] ? ((plan && plan.levels) || []).find((l) => l.id === sh.floors[0].levelId) : null;
+    const yards = groundLevel ? (groundLevel.rooms || []).filter((r) => (r.points || []).length >= 3 && groundOutside(r.name)) : [];
+    const levels = ((plan && plan.levels) || []).filter((l) => (set.gardenOwn && isGardenLevel(l)) || (l === groundLevel && yards.length));
+    for (const l of levels) {
+      const onGround = l === groundLevel;
+      // (on the ground floor the storey may have moved to stand on nothing else; its garden goes along)
+      const mv = onGround ? sh.form.moved[0] || [0, 0] : [0, 0];
+      const at = (p) => { const q = turn(p); return [Math.round(q[0] + mv[0] - cx) / 100, Math.round(q[1] + mv[1] - cz) / 100]; };
+      for (const r of onGround ? yards : l.rooms || []) {
         if ((r.points || []).length < 3) continue;
         if (PLOT.test(r.name || '')) { out.plots.push({ level: l.id, id: r.id, name: r.name || '', pts: r.points.map(at) }); continue; }
         const kind = outbuildingKind(r.name) || (CANOPY.test(r.name || '') ? 'canopy' : null);
@@ -880,10 +899,12 @@
           continue;
         }
         const hit = GARDEN_KINDS.find(([, re]) => re.test(r.name || ''));
-        out.patches.push({ level: l.id, id: r.id, name: r.name || '', kind: hit ? hit[0] : 'paving', color: typeof r.color === 'string' && /^#[0-9a-f]{6}$/i.test(r.color) ? r.color : null, pts: r.points.map(at) });
+        const green = onGround && /^((voor|achter|zij|stads|binnen)?tuin|(front |back |side )?garden|(back|front |side )?yard)/i.test(r.name || '');
+        out.patches.push({ level: l.id, id: r.id, name: r.name || '', kind: hit ? hit[0] : green ? 'lawn' : 'paving', color: typeof r.color === 'string' && /^#[0-9a-f]{6}$/i.test(r.color) ? r.color : null, pts: r.points.map(at) });
       }
       for (const it of l.items || []) {
         if (it.kind !== 'furniture' || !Number.isFinite(it.x) || !Number.isFinite(it.y)) continue;
+        if (onGround && !yards.some((r) => inPolygon(it.x, it.y, r.points))) continue; // (furniture in the house)
         const [x, z] = at([it.x, it.y]);
         const turnedBy90 = (Math.round((it.rot || 0) / 90) % 2 !== 0) !== sideways; // the plan turned a quarter: width and depth swap
         const w = clamp((turnedBy90 ? it.d : it.w) / 100, 0.1, 20, 0.5); const d = clamp((turnedBy90 ? it.w : it.d) / 100, 0.1, 20, 0.5);
@@ -899,9 +920,26 @@
       }
       // A wall without a height of its own is a metre high, or as high as the walls of the level when those are lower;
       // a level with its wall height set to (nearly) 0 has no walls in the garden
-      const levelH = Number(l.wallHeight) > 0 && Number(l.wallHeight) < 100 ? Number(l.wallHeight) : 100;
+      const levelH = onGround ? 180 : Number(l.wallHeight) > 0 && Number(l.wallHeight) < 100 ? Number(l.wallHeight) : 100;
+      // On the ground floor only the walls on (or along) its garden, terrace or canopy, not those of the house beside it;
+      // a wall a glass front of a canopy stands on gives way to the glass
+      const indoor = onGround ? (l.rooms || []).filter((r) => (r.points || []).length >= 3 && !groundOutside(r.name)) : [];
+      const glazed = (a, b) => out.sheds.some((sd) => sd.kind === 'canopy' && sd.level === l.id && sd.openings.some((o) => {
+        const p = sd.pts[o.edge]; const q = sd.pts[(o.edge + 1) % sd.pts.length];
+        const L = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+        const off = (pt) => Math.abs(((pt[0] - p[0]) * (q[1] - p[1]) - (pt[1] - p[1]) * (q[0] - p[0])) / L);
+        return off(a) < 0.25 && off(b) < 0.25;
+      }));
       for (const w of l.walls || []) {
         if (!w.a || !w.b) continue;
+        if (onGround) {
+          const mid = [(w.a[0] + w.b[0]) / 2, (w.a[1] + w.b[1]) / 2];
+          if (!yards.some((r) => awayFrom(mid, r.points) <= 30)) continue;
+          const L = Math.hypot(w.b[0] - w.a[0], w.b[1] - w.a[1]) || 1;
+          const nx = -(w.b[1] - w.a[1]) / L * 25; const ny = (w.b[0] - w.a[0]) / L * 25;
+          if (indoor.some((r) => inPolygon(mid[0] + nx, mid[1] + ny, r.points) || inPolygon(mid[0] - nx, mid[1] - ny, r.points) || inPolygon(mid[0], mid[1], r.points))) continue;
+        }
+        if (glazed(at(w.a), at(w.b))) continue;
         const h = Number(w.height) > 0 ? Number(w.height) : levelH;
         if (h < 10) continue;
         out.fences.push({ level: l.id, a: at(w.a), b: at(w.b), h: clamp(h / 100, 0.1, 3, 1), t: clamp((w.t || 10) / 100, 0.03, 0.6, 0.1), fence: w.style === 'fence' });

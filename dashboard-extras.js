@@ -9,11 +9,13 @@
   var STRINGS = {
     en: {
       batteries: 'Batteries low', low: 'Low', keepNote: 'Untick a lamp that should stay on. This screen remembers it.',
+      openNote: 'Untick a door that is often open on purpose (a washing machine left ajar): it no longer counts as open on this screen. It stays in this list.',
       leave: "I'm leaving", leaveTitle: 'Before you go', allFine: 'Everything is closed and off.', open: 'Open', unlocked: 'Not locked', lights: 'Lamps on', lightsOff: 'All lamps are off', allOff: 'Turn all lamps off', sure: 'Tap again to turn them off', done: 'Done',
       openCount: ' open', rainOpen: 'Rain is coming, %n open', lowBattery: ' low on battery', cheapest: 'Cheapest at ', cheapNow: 'Electricity is cheap now', tomorrow: 'Tomorrow: ', today: 'Today: ', ring: 'Someone is at the door', runFailed: 'Could not start',
     },
     nl: {
       batteries: 'Batterijen bijna leeg', low: 'Bijna leeg', keepNote: 'Vink een lamp uit die aan moet blijven. Dit scherm onthoudt dat.',
+      openNote: 'Vink een deur uit die vaak bewust open staat (een wasmachine op een kier): die telt op dit scherm niet meer mee als open. Hij blijft in deze lijst staan.',
       leave: 'Ik ga weg', leaveTitle: 'Voordat je gaat', allFine: 'Alles is dicht en uit.', open: 'Open', unlocked: 'Niet op slot', lights: 'Lampen aan', lightsOff: 'Alle lampen zijn uit', allOff: 'Alle lampen uit', sure: 'Tik nogmaals om ze uit te doen', done: 'Klaar',
       openCount: ' open', rainOpen: 'Er komt regen, %n open', lowBattery: ' batterij bijna leeg', cheapest: 'Goedkoopst om ', cheapNow: 'Stroom is nu goedkoop', tomorrow: 'Morgen: ', today: 'Vandaag: ', ring: 'Er staat iemand aan de deur', runFailed: 'Starten lukte niet',
     },
@@ -35,7 +37,11 @@
     st().devices.forEach(function (d) { list.push(d); });
     return list;
   }
-  var isOpen = function (d) { return d.caps.alarm_contact === true || d.caps.garagedoor_closed === false; };
+  var isOpenNow = function (d) { return d.caps.alarm_contact === true || d.caps.garagedoor_closed === false; };
+  // A door that is often open on purpose (a washing machine left ajar, a dishwasher that opens itself) can be left out of
+  // the count on this screen: it is still listed, unticked (forum NL #122)
+  var ignored = function () { return HomeyWeb.Homey.getSettings().openIgnore || []; };
+  var isOpen = function (d) { return isOpenNow(d) && ignored().indexOf(d.id) < 0; };
   // Also what only its name tells is a lamp, on a plug; other sockets (a fridge) stay on
   var LAMP_NAME = /(lamp|licht|light|verlichting)/i;
   var isLightOn = function (d) { return (core.deviceKind(d) === 'light' || ('onoff' in d.caps && LAMP_NAME.test(d.name))) && core.isOn(d); };
@@ -129,12 +135,14 @@
   // A chip in the strip shows the devices it is about.
   function renderList(kind) {
     var battery = kind === 'battery';
-    var list = devices().filter(battery ? isLow : isOpen);
+    var list = devices().filter(battery ? isLow : isOpenNow);
+    var skip = ignored();
     $('sheet-title').textContent = battery ? T.batteries : T.open;
     $('sheet-body').innerHTML = list.map(function (d) {
-      var value = !battery ? T.open : typeof d.caps.measure_battery === 'number' ? Math.round(d.caps.measure_battery) + '%' : T.low;
+      if (!battery) return '<label class="fp-row"><span class="fp-name">' + esc(d.name) + '</span><input type="checkbox" data-open-count="' + esc(d.id) + '"' + (skip.indexOf(d.id) < 0 ? ' checked' : '') + '></label>';
+      var value = typeof d.caps.measure_battery === 'number' ? Math.round(d.caps.measure_battery) + '%' : T.low;
       return '<div class="fp-row"><span class="fp-name">' + esc(d.name) + '</span><span class="fp-val">' + esc(value) + '</span></div>';
-    }).join('');
+    }).join('') + (battery ? '' : '<p class="fp-sub" style="text-transform:none;letter-spacing:0">' + esc(T.openNote) + '</p>');
     $('sheet').hidden = false;
   }
 
@@ -144,7 +152,7 @@
     var group = function (title, list) {
       return list.length ? '<p class="fp-sub">' + esc(title) + '</p>' + list.map(function (d) { return '<div class="fp-row"><span class="fp-name">' + esc(d.name) + '</span></div>'; }).join('') : '';
     };
-    var open = all.filter(isOpen);
+    var open = all.filter(isOpenNow); // (before leaving every open door counts)
     var unlocked = all.filter(function (d) { return d.caps.locked === false; });
     var lights = all.filter(isLightOn);
     var keep = kept();
@@ -304,6 +312,14 @@
   }
 
   document.addEventListener('change', function (ev) {
+    var door = ev.target.dataset && ev.target.dataset.openCount;
+    if (door) {
+      var skip = ignored().filter(function (k) { return k !== door; });
+      if (!ev.target.checked) skip.push(door);
+      HomeyWeb.Homey.setSettings({ openIgnore: skip });
+      renderStrip();
+      return;
+    }
     var id = ev.target.dataset && ev.target.dataset.leaveLamp;
     if (!id) return;
     var keep = kept().filter(function (k) { return k !== id; });

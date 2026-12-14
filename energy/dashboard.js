@@ -361,7 +361,9 @@
     } : {};
     const gridSub = grid < -5 ? "terug" : grid > 5 ? "afname" : "";
     const batteryW = hasBattery ? live.battery.watts : 0;
-    const batterySub = batteryW > 5 ? "laden" : batteryW < -5 ? "ontladen" : "";
+    const unmeasured = hasBattery && live.battery.measured === false;
+    const stateSub = { charging: "laden", discharging: "ontladen" }[hasBattery && live.battery.chargingState] || "geen meting";
+    const batterySub = unmeasured ? stateSub : batteryW > 5 ? "laden" : batteryW < -5 ? "ontladen" : "";
     const soc = hasBattery && typeof live.battery.soc === "number" ? " ".concat(nf(0).format(live.battery.soc), "%") : "";
     el.style.setProperty("--basis", "".concat(Math.round(Math.min(480, (el.clientWidth || 420) * H / 420)), "px"));
     el.innerHTML = '\n      <svg viewBox="0 0 420 '.concat(H, '" role="img" aria-label="Actuele energiestroom">\n        ').concat(line("p-grid-home", "M 116 ".concat(y, " L 304 ").concat(y), f.gridToHome, colors.grid), "\n        ").concat(hasSolar ? "\n          ".concat(line("p-solar-home", "M 238 ".concat(92 + top, " C 262 ").concat(140 + top, " 280 ").concat(160 + top, " 306 ").concat(186 + top), f.solarToHome, colors.solar), "\n          ").concat(line("p-solar-grid", "M 182 ".concat(92 + top, " C 158 ").concat(140 + top, " 140 ").concat(160 + top, " 114 ").concat(186 + top), f.solarToGrid, colors.export), "\n        ") : "", "\n        ").concat(hasBattery ? "\n          ".concat(line("p-battery-home", "M 238 ".concat(by - 34, " C 262 ").concat(by - 82, " 280 ").concat(by - 102, " 306 ").concat(y + 34), f.batteryToHome, colors.battery), "\n          ").concat(line("p-grid-battery", "M 114 ".concat(y + 34, " C 140 ").concat(by - 102, " 158 ").concat(by - 82, " 182 ").concat(by - 34), Math.max(f.gridToBattery || 0, f.batteryToGrid || 0), f.gridToBattery > 5 ? colors.grid : colors.export), "\n          ").concat(line("p-battery-grid", "M 182 ".concat(by - 34, " C 158 ").concat(by - 82, " 140 ").concat(by - 102, " 114 ").concat(y + 34), 0, "", true), "\n          ").concat(hasSolar ? line("p-solar-battery", "M 210 ".concat(100 + top, " L 210 ").concat(by - 44), f.solarToBattery, colors.battery) : "", "\n        ") : "", "\n        ").concat(flowDots("p-grid-home", f.gridToHome, colors.grid), "\n        ").concat(hasSolar ? flowDots("p-solar-home", f.solarToHome, colors.solar) : "", "\n        ").concat(hasSolar ? flowDots("p-solar-grid", f.solarToGrid, colors.export) : "", "\n        ").concat(hasBattery ? flowDots("p-battery-home", f.batteryToHome, colors.battery) : "", "\n        ").concat(hasBattery ? flowDots("p-grid-battery", f.gridToBattery, colors.grid) : "", "\n        ").concat(hasBattery ? flowDots("p-battery-grid", f.batteryToGrid, colors.export) : "", "\n        ").concat(hasBattery && hasSolar ? flowDots("p-solar-battery", f.solarToBattery, colors.solar) : "", "\n        ").concat(hasSolar ? node({ x: 210, y: 56 + top, color: colors.solar, iconName: "sun", label: "Zon", labelAbove: true, value: formatPower(solar), watts: solar, total: totals.solar, active: solar > 5, spin: solar > 5 }) : "", "\n        ").concat(node({ x: 70, y, color: grid < -5 ? colors.export : colors.grid, iconName: "grid", label: "Net", value: formatPower(grid), watts: grid, sub: gridSub, total: totals.grid, active: Math.abs(grid) > 5 }), "\n        ").concat(node({
@@ -378,7 +380,7 @@
         { value: f.batteryToHome || 0, color: colors.battery },
         { value: f.gridToHome || 0, color: colors.grid }
       ])
-    }), "\n        ").concat(hasBattery ? node({ x: 210, y: by, color: colors.battery, iconName: "battery", label: "Batterij".concat(soc), value: formatPower(batteryW), watts: batteryW, sub: batterySub, total: totals.battery, active: Math.abs(batteryW) > 5 }) : "", "\n      </svg>");
+    }), "\n        ").concat(hasBattery ? node({ x: 210, y: by, color: colors.battery, iconName: "battery", label: "Batterij".concat(soc), value: unmeasured ? "–" : formatPower(batteryW), watts: unmeasured ? void 0 : batteryW, sub: batterySub, total: unmeasured ? "" : totals.battery, active: Math.abs(batteryW) > 5 }) : "", "\n      </svg>");
     syncFlows();
     tweenValues(el);
     const updated = $("live-updated");
@@ -639,7 +641,7 @@
     const solar = css("--solar");
     const labelEvery = Math.ceil(rows.length * 26 / plotW);
     let axis = "";
-    for (let v = 0; v <= top + 1e-9; v += step) {
+    for (let v = 0; v <= top + step / 1e3; v += step) {
       axis += '<line x1="'.concat(pad.left, '" x2="').concat(width - pad.right, '" y1="').concat(y(v), '" y2="').concat(y(v), '" class="').concat(v === 0 ? "zero" : "", '"/>');
       axis += '<text x="'.concat(pad.left - 6, '" y="').concat(y(v) + 4, '" text-anchor="end">').concat(nf(step < 1 ? 1 : 0).format(v), "</text>");
     }
@@ -753,9 +755,14 @@
     const soc = typeof battery.soc === "number" ? battery.soc : null;
     const watts = battery.watts || 0;
     setText("battery-name", ((_a2 = battery.names) == null ? void 0 : _a2.length) === 1 ? battery.names[0] : "Thuisbatterij");
-    setText("battery-state", watts > 5 ? "Laden" : watts < -5 ? "Ontladen" : "Rust");
+    if (battery.measured === false) {
+      setText("battery-state", { charging: "Laden", discharging: "Ontladen" }[battery.chargingState] || "Rust");
+      setText("battery-power", "vermogen niet gemeten");
+    } else {
+      setText("battery-state", watts > 5 ? "Laden" : watts < -5 ? "Ontladen" : "Rust");
+      setText("battery-power", Math.abs(watts) > 5 ? "".concat(watts > 0 ? "laadt" : "levert", " ").concat(formatPower(watts)) : "laadniveau");
+    }
     setText("battery-soc", soc === null ? "–" : "".concat(nf(0).format(soc), "%"));
-    setText("battery-power", Math.abs(watts) > 5 ? "".concat(watts > 0 ? "laadt" : "levert", " ").concat(formatPower(watts)) : "laadniveau");
     const gauge2 = $("battery-gauge");
     if (gauge2) {
       const level = Math.max(0, Math.min(100, soc != null ? soc : 0));
@@ -923,11 +930,12 @@
     if (!el) return;
     const { positive, negative = [], unit, digits = 2, bucket, minValue = 0, emptyText = "Nog geen gegevens voor deze periode" } = opts;
     charts.set(elId, () => renderBars(elId, rows, opts));
-    if (minValue > 0) {
+    const noise = Math.max(minValue, 1e-3);
+    {
       const keys = [...positive, ...negative].map((x) => x.key);
       rows = rows.map((r) => {
         const out = { ...r };
-        for (const k of keys) if (Math.abs(out[k] || 0) < minValue) out[k] = 0;
+        for (const k of keys) if (Math.abs(out[k] || 0) < noise) out[k] = 0;
         return out;
       });
     }
@@ -953,7 +961,7 @@
     const labelEvery = Math.ceil(rows.length * 26 / plotW);
     const tickDigits = step < 0.01 ? 3 : step < 0.1 ? 2 : step < 1 ? 1 : 0;
     let axis = "";
-    for (let v = -bottom; v <= top + 1e-9; v += step) {
+    for (let v = -bottom; v <= top + step / 1e3; v += step) {
       const yPos = zeroY - v * scale;
       axis += '<line x1="'.concat(pad.left, '" x2="').concat(width - pad.right, '" y1="').concat(yPos, '" y2="').concat(yPos, '" class="').concat(Math.abs(v) < 1e-9 ? "zero" : "", '"/>');
       axis += '<text x="'.concat(pad.left - 6, '" y="').concat(yPos + 4, '" text-anchor="end">').concat(nf(tickDigits).format(Math.abs(v)), "</text>");
@@ -1377,7 +1385,7 @@
     const kW = step >= 1e3;
     const tickLabel = (v) => kW ? nf(step % 1e3 ? 1 : 0).format(v / 1e3) : nf(0).format(v);
     let axis = "";
-    for (let v = 0; v <= top + 1e-9; v += step) {
+    for (let v = 0; v <= top + step / 1e3; v += step) {
       const yPos = f(Y(v));
       axis += '<line x1="'.concat(pad.left, '" x2="').concat(pad.left + plotW, '" y1="').concat(yPos, '" y2="').concat(yPos, '" class="').concat(v === 0 ? "zero" : "", '"/>');
       axis += '<text x="'.concat(width - pad.right + 6, '" y="').concat(Number(yPos) + 4, '">').concat(tickLabel(v)).concat(v === top ? kW ? " kW" : " W" : "", "</text>");
@@ -1731,7 +1739,7 @@
     const lo = Math.min(...values);
     const hi = Math.max(...values);
     let axis = "";
-    for (let v = bottom; v <= top + 1e-9; v += step) {
+    for (let v = bottom; v <= top + step / 1e3; v += step) {
       axis += '<line x1="'.concat(pad.left, '" x2="').concat(width - pad.right, '" y1="').concat(y(v), '" y2="').concat(y(v), '" class="').concat(Math.abs(v) < 1e-9 ? "zero" : "", '"/>');
       axis += '<text x="'.concat(pad.left - 6, '" y="').concat(y(v) + 4, '" text-anchor="end">').concat(nf(2).format(v), "</text>");
     }
@@ -1823,7 +1831,7 @@
     const lo = Math.min(...values);
     const hi = Math.max(...values);
     let axis = "";
-    for (let v = 0; v <= top + 1e-9; v += step) {
+    for (let v = 0; v <= top + step / 1e3; v += step) {
       axis += '<line x1="'.concat(pad.left, '" x2="').concat(width - pad.right, '" y1="').concat(y(v), '" y2="').concat(y(v), '" class="').concat(v === 0 ? "zero" : "", '"/>');
       axis += '<text x="'.concat(pad.left - 6, '" y="').concat(y(v) + 4, '" text-anchor="end">').concat(nf(0).format(v), "</text>");
     }
@@ -2210,7 +2218,7 @@
     const tick = (v) => nf(kw && step % 1e3 ? 1 : 0).format(kw ? v / 1e3 : v);
     const unit = amps ? " A" : kw ? " kW" : " W";
     let axis = "";
-    for (let v = bottom; v <= top + 1e-9; v += step) {
+    for (let v = bottom; v <= top + step / 1e3; v += step) {
       axis += '<line x1="'.concat(pad.left, '" x2="').concat(pad.left + plotW, '" y1="').concat(Y(v).toFixed(1), '" y2="').concat(Y(v).toFixed(1), '" class="').concat(Math.abs(v) < 1e-9 ? "zero" : "", '"/>');
       axis += '<text x="'.concat(width - pad.right + 4, '" y="').concat((Y(v) + 4).toFixed(1), '">').concat(tick(v)).concat(v === top ? unit : "", "</text>");
     }
@@ -2281,7 +2289,7 @@
     const band = plotW / months.length;
     const barW = Math.max(2, Math.min(22, band * 0.64));
     let axis = "";
-    for (let v = 0; v <= top + 1e-9; v += step) {
+    for (let v = 0; v <= top + step / 1e3; v += step) {
       axis += '<line x1="'.concat(pad.left, '" x2="').concat(width - pad.right, '" y1="').concat(y(v), '" y2="').concat(y(v), '" class="').concat(v === 0 ? "zero" : "", '"/>');
       axis += '<text x="'.concat(pad.left - 5, '" y="').concat(y(v) + 4, '" text-anchor="end">').concat(nf(step < 1 ? 1 : 0).format(v), "</text>");
     }
@@ -2628,6 +2636,7 @@
     const span = count * step;
     const at = (s, i) => typeof s.values[i] === "number" ? s.values[i] : null;
     const lineMark = (s) => '<i class="legend-line" style="border-top:'.concat(s.width >= 2 ? 3 : 2, "px ").concat(s.dash ? s.dash.startsWith("1.5") ? "dotted" : "dashed" : "solid", " ").concat(s.color, '"></i>');
+    const valueMark = (s) => '<i class="value-dot" style="'.concat(s.dash ? "border:2px solid ".concat(s.color) : "background:".concat(s.color), '"></i>');
     const bandMark = (b) => '<i style="background:'.concat(b.color, ';opacity:0.35"></i>');
     if (legendEl) {
       legendEl.innerHTML = all.map((s) => "<span>".concat(lineMark(s)).concat(s.title, "</span>")).join("") + (bands ? "<span>".concat(bandMark(bands)).concat(bands.title, "</span>") : "") + (spec.limit ? '<span><i class="legend-line" style="border-top:1px dashed '.concat(spec.limit.color, '"></i>Grens</span>') : "");
@@ -2721,7 +2730,7 @@
       const values = all.map((s) => {
         const v = at(s, i);
         const text = v === null ? "–" : s.unit === "%" ? "".concat(nf(0).format(v), "%") : "".concat(nf(1).format(v), "°");
-        return '<span class="power-value" style="color:'.concat(s.color, '" title="').concat(escapeHtml(s.title), '">').concat(lineMark(s)).concat(text, "</span>");
+        return '<span class="power-value" style="color:'.concat(s.color, '" title="').concat(escapeHtml(s.title), '">').concat(valueMark(s)).concat(text, "</span>");
       });
       return '<div class="power-values">'.concat(values.join(""), '</div><div class="power-when">').concat(i >= 0 ? whenText(i) : "", "</div>");
     };
