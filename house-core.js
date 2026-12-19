@@ -385,7 +385,7 @@
   }
 
   // The low walls round a terrace: the free walls drawn on it, else a railing along its edges that do not touch the house
-  function terraceEdges(level, terraces, indoor, place) {
+  function terraceEdges(level, terraces, indoor, place, facadeNear) {
     const out = [];
     // Beside a room of the house on one side: that is the outer wall of the house itself, not a low wall of the terrace
     // (walls drawn along the front of a gallery flat stood in front of its facade, PM 2026-12-09)
@@ -404,7 +404,11 @@
       const on = terraces.findIndex((ps) => awayFrom(mid, ps) <= 30);
       if (on < 0 || againstHouse(a, b)) continue;
       drawn[on] = true;
-      out.push({ a, b, h: clamp((w.height || 100) / 100, 0.3, 2, 1), t: clamp((w.t || 10) / 100, 0.05, 0.4, 0.1), fence: w.style === 'fence' || w.style === 'glass' });
+      const fence = w.style === 'fence' || w.style === 'glass';
+      const e = { a, b, h: clamp((w.height || 100) / 100, 0.3, 3, 1), t: clamp((w.t || 10) / 100, 0.05, 0.4, 0.1), fence };
+      // a low wall is of the facade of the flat beside it: the nearest room of the storey, or the storey itself
+      if (!fence && facadeNear) e.facade = facadeNear(mid);
+      out.push(e);
     }
     terraces.forEach((ps, k) => {
       if (drawn[k]) return;
@@ -494,7 +498,11 @@
     const openAir = floors.map((l, i) => rooms(l).map((r, k, all) => !outside[i][k] && !yard[i][k] && openRoom(r, all, l)));
     // The polygons are turned with the front at the bottom, so the choices, made as the house is seen, apply as they are
     // (the garden of the ground floor is no part of what the storey above stands on)
-    const moved = stackStoreys(polys.map((ps, i) => ps.filter((_, k) => !yard[i][k])), floors.map(stackOf));
+    // (nor do its balconies and gallery: they stick out on purpose, PM 2026-12-15; a storey of only terraces still counts)
+    const moved = stackStoreys(polys.map((ps, i) => {
+      const own = ps.filter((_, k) => !yard[i][k] && !outside[i][k]);
+      return own.length ? own : ps.filter((_, k) => !yard[i][k]);
+    }), floors.map(stackOf));
     moved.forEach(([dx, dy], i) => { if (dx || dy) polys[i] = polys[i].map((ps) => ps.map((p) => [p[0] + dx, p[1] + dy])); });
     const indoorOf = (i) => polys[i].filter((_, k) => !outside[i][k] && !openAir[i][k] && !yard[i][k]);
     const terracesOf = (i) => polys[i].filter((_, k) => outside[i][k]);
@@ -564,7 +572,15 @@
         const onGrid = (v, lines) => { const l = lines.reduce((best, x) => (Math.abs(x - v) < Math.abs(best - v) ? x : best), lines[0]); return Math.abs(l - v) <= 40 ? l : v; };
         const snap = (p) => [onGrid(p[0], cols), onGrid(p[1], rows)];
         const parapets = terracesOf(i).length
-          ? terraceEdges(floors[i], terracesOf(i), indoorOf(i), place).map((e) => Object.assign(e, { a: metres(snap(e.a)), b: metres(snap(e.b)) }))
+          ? terraceEdges(floors[i], terracesOf(i), indoorOf(i), place, (pt) => {
+            let best = null; let away = Infinity;
+            polys[i].forEach((ps, n) => {
+              if (outside[i][n] || yard[i][n] || openAir[i][n]) return;
+              const d = awayFrom(pt, ps);
+              if (d < away) { away = d; best = rooms(floors[i])[n]; }
+            });
+            return best && FACADES.indexOf(best.facade) >= 0 ? best.facade : FACADES.indexOf(floors[i].facade) >= 0 ? floors[i].facade : '';
+          }).map((e) => Object.assign(e, { a: metres(snap(e.a)), b: metres(snap(e.b)) }))
           : [];
         // A room can have its own roof (flat or sloping) where nothing stands on it: the blocks split by that choice
         const list = rooms(floors[i]);

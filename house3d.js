@@ -1172,7 +1172,11 @@ class House3D {
           const dx = p.b[0] - p.a[0]; const dz = p.b[1] - p.a[1];
           const len = Math.hypot(dx, dz);
           if (len < 0.05) continue;
-          const floor = i > 0 ? y0 + 0.25 : y0; // (the lowest storey of a flat stands high above the ground)
+          // on the roof below, or on the floor of a balcony or gallery with nothing under it (PM 2026-12-15: a low wall
+          // floated above the gallery); the lowest storey of a flat stands high above the ground
+          const mx = (p.a[0] + p.b[0]) / 2; const mz = (p.a[1] + p.b[1]) / 2;
+          const onBalcony = (shell.balconies || []).some((b) => Math.abs(mx - b.x) <= b.w / 2 + 0.15 && Math.abs(mz - b.z) <= b.d / 2 + 0.15);
+          const floor = i > 0 && !onBalcony ? y0 + 0.25 : y0;
           if (p.fence) {
             // a railing, open between the rails: posts about every 1.2 m, a top rail and two lower rails (not a wall)
             const rail = new THREE.Group();
@@ -1186,7 +1190,7 @@ class House3D {
             continue;
           }
           // in the facade of this storey, so a low wall on a gallery looks like the flat it belongs to
-          const bar = LOOK.box(len + p.t, p.h, Math.max(0.05, p.t), own, (p.a[0] + p.b[0]) / 2, floor, (p.a[1] + p.b[1]) / 2);
+          const bar = LOOK.box(len + p.t, p.h, Math.max(0.05, p.t), typeof p.facade === 'string' ? M.facadeMat(p.facade) : own, (p.a[0] + p.b[0]) / 2, floor, (p.a[1] + p.b[1]) / 2);
           bar.rotation.y = -Math.atan2(dz, dx);
           fg.add(bar);
         }
