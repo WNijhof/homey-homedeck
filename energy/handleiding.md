@@ -287,7 +287,7 @@ Op een telefoon of tablet kun je het dashboard met **Zet op beginscherm** als ap
 
 ## Widget voor Homey Dashboards
 
-De app heeft twee widgets voor de Dashboards in de Homey-app. **Energie nu** toont het schema zon, net, huis en batterij met het vermogen van dit moment; bij **Tonen** kies je in plaats daarvan de kWh van vandaag, of allebei. **Energiestromen** is de uitgebreide versie. Die toont live waar je stroom vandaan komt (zon, net, batterij), in welke ruimtes die gebruikt wordt, en de grootste verbruikers per ruimte. In de widget kies je hoeveel apparaten per ruimte je ziet en of de stromen bewegen. Apparaten zonder stroommeting vallen onder "Overig"; dat hangt onder je bovenste zone (meestal Thuis), naast de apparaten daarvan. De widget is licht: Homey stuurt alleen een klein lijstje met waarden, de widget tekent zelf.
+De app heeft twee widgets voor de Dashboards in de Homey-app. **Energie nu** toont het schema zon, net, huis en batterij met het vermogen van dit moment; bij **Tonen** kies je in plaats daarvan de kWh van vandaag, of allebei. **Energiestromen** is de uitgebreide versie. Die toont live waar je stroom vandaan komt (zon, net, batterij), in welke ruimtes die gebruikt wordt, en de grootste verbruikers per ruimte. In de widget kies je hoeveel apparaten per ruimte je ziet en of de stromen bewegen. Bij **Tonen** kies je **Hele huis, compact** voor een rustiger beeld op een telefoon: dan gaan de stromen naar één blok Huis, met daarachter de grootste verbruikers van het hele huis in plaats van per ruimte. Apparaten zonder stroommeting vallen onder "Overig"; dat hangt onder je bovenste zone (meestal Thuis), naast de apparaten daarvan. De widget is licht: Homey stuurt alleen een klein lijstje met waarden, de widget tekent zelf.
 
 ## Veiligheid
 
@@ -311,7 +311,7 @@ Heb je een thuisbatterij, dan staat er een eigen blok **Thuisbatterij** op het d
 
 Het blok **Batterijgebruik** laat zien wanneer de batterij laadde (van de zon of het net) en leverde (aan huis of net), wat laden gemiddeld kostte en wat ontladen bespaarde.
 
-Voeg de batterij in Homey toe met de app van je merk (bijvoorbeeld [Zendure Local](https://homey.app/en-us/app/com.tweakers.zendure/Zendure-Local/) voor een Zendure SolarFlow). Het dashboard vindt hem dan vanzelf als hij als batterij bij Homey Energie bekend is. Zo niet, vink hem aan bij de instellingen.
+Voeg de batterij in Homey toe met de app van je merk (bijvoorbeeld [Zendure Local](https://homey.app/en-us/app/com.tweakers.zendure/Zendure-Local/) voor een Zendure SolarFlow). Het dashboard vindt hem dan vanzelf als hij als batterij bij Homey Energie bekend is. Zo niet, vink hem aan bij de instellingen. Het dashboard heeft wel het vermogen of de kWh-tellers van de batterij nodig. Sommige apps geven Homey alleen het laadniveau en of hij laadt, zoals de officiële Zendure-app. Dan staat er bij de batterij een streepje met laden of ontladen in plaats van een vermogen, en tellen de stromen van en naar de batterij niet mee. Een app die het vermogen wel doorgeeft, zoals Zendure Local, lost dat op.
 
 Verder verschijnen:
 

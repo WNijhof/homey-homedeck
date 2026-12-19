@@ -796,7 +796,7 @@ class House3D {
           // it falls the way the owner chose, else away from the house
           b.fall = s.fall;
           const hN = s.fall ? this.highSide(b, null, 0) : (Math.abs(b.x) > Math.abs(b.z) ? [Math.sign(-b.x) || 1, 0] : [0, Math.sign(-b.z) || 1]);
-          this.root.add(tap(this.buildLeanRoof(b, h, hN, 3, this.set, s.kind === 'canopy'), s.level));
+          this.root.add(tap(this.buildLeanRoof(b, h, hN, 3, this.set, s.kind === 'canopy' ? { closed: s.sides || [] } : false), s.level));
         }
         continue;
       }
@@ -841,6 +841,19 @@ class House3D {
       }
     });
     for (const [x, z] of posts) this.root.add(tap(LOOK.box(0.12, h, 0.12, M.frame, x, 0, z), s.level));
+    // the sides closed by a wall drawn along them: up to the beam, in wood, brick or glass as the wall was drawn
+    for (const sd of s.sides || []) {
+      const a = s.pts[sd.edge]; const b = s.pts[(sd.edge + 1) % s.pts.length];
+      const dx = b[0] - a[0]; const dz = b[1] - a[1];
+      const len = Math.hypot(dx, dz);
+      if (len < 0.05 || sd.s1 - sd.s0 < 0.05) continue;
+      const w = sd.s1 - sd.s0;
+      const m = (sd.s0 + sd.s1) / 2;
+      const x = a[0] + (dx / len) * m; const z = a[1] + (dz / len) * m;
+      const mesh = sd.look === 'glass' ? LOOK.box(w, h - 0.2, 0.02, M.glass(), x, 0.04, z) : LOOK.box(w, h, 0.1, sd.look === 'wood' ? M.wood : M.wall, x, 0, z);
+      mesh.rotation.y = -Math.atan2(dz, dx);
+      this.root.add(tap(mesh, s.level));
+    }
   }
 
   // Low lights along the path and the driveway and spots in the garden, for the outdoor lamps Homey has. They burn
@@ -1681,8 +1694,32 @@ class House3D {
       const edge = pt(-0.02, 0, yLow - 0.2); // a fascia board along the low edge
       g.add(LOOK.box(along ? 0.04 : across + 2 * ov, 0.2, along ? across + 2 * ov : 0.04, M.trim, edge[0], edge[1], edge[2]));
     }
-    // the walls under the slope, at its two sides and at the high end (not over a canopy: that is open under its roof)
-    if (open) return g;
+    // the walls under the slope, at its two sides and at the high end (not over a canopy: that is open under its roof,
+    // except where a wall drawn along its edge closes it: then that wall goes on up to the slope)
+    if (open) {
+      const toU = (p) => run / 2 - ((p[0] - b.x) * n[0] + (p[1] - b.z) * n[1]);
+      const toV = (p) => (p[0] - b.x) * right[0] + (p[1] - b.z) * right[1];
+      const roofAt = (u) => (u <= flat ? yLow : yLow + (rise * (u - flat)) / Math.max(0.01, run - flat));
+      const mat = (c) => (c.look === 'wood' ? M.wood : c.look === 'glass' ? M.glass() : M.wall);
+      for (const c of open.closed || []) {
+        const ua = toU(c.a); const ub = toU(c.b); const va = toV(c.a); const vb = toV(c.b);
+        for (const s of [-1, 1]) {
+          const v = (s * across) / 2;
+          if (Math.abs(va - v) > 0.3 || Math.abs(vb - v) > 0.3) continue;
+          const u0 = Math.max(0, Math.min(ua, ub)); const u1 = Math.min(run, Math.max(ua, ub));
+          if (u1 - u0 < 0.05) continue;
+          const pts = [pt(u0, v, y1), pt(u1, v, y1), pt(u1, v, roofAt(u1))];
+          if (u0 < flat && u1 > flat) pts.push(pt(flat, v, yLow));
+          pts.push(pt(u0, v, roofAt(u0)));
+          g.add(face(pts, [right[0] * s, 0, right[1] * s], mat(c), M.tx.wallSize));
+        }
+        if (Math.abs(ua - run) < 0.3 && Math.abs(ub - run) < 0.3) {
+          const v0 = Math.max(-across / 2, Math.min(va, vb)); const v1 = Math.min(across / 2, Math.max(va, vb));
+          if (v1 - v0 >= 0.05) g.add(face([pt(run - 0.03, v0, y1), pt(run - 0.03, v1, y1), pt(run - 0.03, v1, yLow + rise), pt(run - 0.03, v0, yLow + rise)], [hN[0], 0, hN[1]], mat(c), M.tx.wallSize));
+        }
+      }
+      return g;
+    }
     for (const s of [-1, 1]) {
       const v = s * across / 2;
       g.add(face([pt(0, v, y1), pt(run, v, y1), pt(run, v, yLow + rise), pt(flat, v, yLow), pt(0, v, yLow)], [right[0] * s, 0, right[1] * s], M.wall, M.tx.wallSize));

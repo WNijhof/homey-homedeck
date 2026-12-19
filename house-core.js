@@ -895,7 +895,7 @@
           const box = { x: (Math.min(...xs) + Math.max(...xs)) / 2, z: (Math.min(...zs) + Math.max(...zs)) / 2, w: Math.max(...xs) - Math.min(...xs), d: Math.max(...zs) - Math.min(...zs) };
           const pitch = Number(r.pitch) >= 15 && Number(r.pitch) <= 70 ? Number(r.pitch) : 0;
           // (the way a sloping roof falls is given as seen from the front of the house, as for the roofs of the storeys)
-          out.sheds.push({ level: l.id, id: r.id, name: r.name || '', kind, pts, height: Number(r.wallHeight) > 0 ? clamp(Number(r.wallHeight) / 100, 1.5, 4, 2.3) : kind === 'garage' || kind === 'canopy' ? 2.6 : 2.3, openings, roof, fall: roof === 'lean' && ROOM_FALLS.indexOf(r.fall) >= 0 ? r.fall : null, pitch, box });
+          out.sheds.push({ level: l.id, id: r.id, name: r.name || '', kind, pts, sides: [], height: Number(r.wallHeight) > 0 ? clamp(Number(r.wallHeight) / 100, 1.5, 4, 2.3) : kind === 'garage' || kind === 'canopy' ? 2.6 : 2.3, openings, roof, fall: roof === 'lean' && ROOM_FALLS.indexOf(r.fall) >= 0 ? r.fall : null, pitch, box });
           continue;
         }
         const hit = GARDEN_KINDS.find(([, re]) => re.test(r.name || ''));
@@ -940,12 +940,43 @@
           if (indoor.some((r) => inPolygon(mid[0] + nx, mid[1] + ny, r.points) || inPolygon(mid[0] - nx, mid[1] - ny, r.points) || inPolygon(mid[0], mid[1], r.points))) continue;
         }
         if (glazed(at(w.a), at(w.b))) continue;
+        // A wall without a height of its own along an edge of a canopy closes that side up to the roof (a veranda
+        // with walls on three sides): wood for a fence, glass for a glass wall, else brick
+        if (!(Number(w.height) > 0)) {
+          const side = closesCanopy(out.sheds, l.id, at(w.a), at(w.b));
+          if (side) { side.shed.sides.push({ edge: side.edge, s0: side.s0, s1: side.s1, a: at(w.a), b: at(w.b), look: w.style === 'fence' ? 'wood' : w.style === 'glass' ? 'glass' : 'wall' }); continue; }
+        }
         const h = Number(w.height) > 0 ? Number(w.height) : levelH;
         if (h < 10) continue;
         out.fences.push({ level: l.id, a: at(w.a), b: at(w.b), h: clamp(h / 100, 0.1, 3, 1), t: clamp((w.t || 10) / 100, 0.03, 0.6, 0.1), fence: w.style === 'fence' });
       }
     }
     return out.patches.length || out.plants.length || out.things.length || out.fences.length || out.sheds.length || out.plots.length ? out : null;
+  }
+
+  /**
+   * The canopy on level `level` whose edge a wall from a to b (metres, as garden() places them) runs along: both ends
+   * within 25 cm of the edge line and on the edge, the wall at least 30 cm long. Gives the canopy, the edge and the stretch
+   * of it (s0 to s1, from the edge's first corner), or null.
+   */
+  function closesCanopy(sheds, level, a, b) {
+    if (Math.hypot(b[0] - a[0], b[1] - a[1]) < 0.3) return null;
+    for (const sd of sheds) {
+      if (sd.kind !== 'canopy' || sd.level !== level) continue;
+      for (let i = 0; i < sd.pts.length; i++) {
+        const p = sd.pts[i]; const q = sd.pts[(i + 1) % sd.pts.length];
+        const L = Math.hypot(q[0] - p[0], q[1] - p[1]);
+        if (L < 0.3) continue;
+        const ux = (q[0] - p[0]) / L; const uz = (q[1] - p[1]) / L;
+        const s = (pt) => (pt[0] - p[0]) * ux + (pt[1] - p[1]) * uz;
+        const off = (pt) => Math.abs((pt[0] - p[0]) * uz - (pt[1] - p[1]) * ux);
+        if (off(a) > 0.25 || off(b) > 0.25) continue;
+        const s0 = Math.max(0, Math.min(s(a), s(b))); const s1 = Math.min(L, Math.max(s(a), s(b)));
+        if (s1 - s0 < 0.3) continue;
+        return { shed: sd, edge: i, s0: Math.round(s0 * 100) / 100, s1: Math.round(s1 * 100) / 100 };
+      }
+    }
+    return null;
   }
 
   /** Whether an object is on the house: chosen on or off, or (auto) when its kind of device is found. */
